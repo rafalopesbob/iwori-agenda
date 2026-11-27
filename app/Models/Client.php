@@ -4,12 +4,14 @@ namespace App\Models;
 
 use App\Enums\BillingChannel;
 use App\Enums\PaymentCycle;
+use App\Services\PersonalDataEraser;
 use Carbon\CarbonImmutable;
 use Database\Factories\ClientFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -21,7 +23,33 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Client extends Model
 {
     /** @use HasFactory<ClientFactory> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, Prunable, SoftDeletes;
+
+    /**
+     * Retenção (LGPD, art. 16): clientes removidos há mais tempo que
+     * legal.retention.removed_clients_days são apagados de vez pelo
+     * model:prune agendado, com sessões, cobranças e comprovantes.
+     * Zero desliga a limpeza.
+     */
+    public function prunable(): Builder
+    {
+        $days = (int) config('legal.retention.removed_clients_days');
+
+        return static::onlyTrashed()
+            ->when(
+                $days > 0,
+                fn (Builder $query) => $query->where('deleted_at', '<=', now()->subDays($days)),
+                fn (Builder $query) => $query->whereRaw('1 = 0'),
+            );
+    }
+
+    /**
+     * Antes de apagar a linha: comprovantes no disco e eventos no Google Agenda.
+     */
+    protected function pruning(): void
+    {
+        app(PersonalDataEraser::class)->releaseClientFiles($this);
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -109,6 +137,21 @@ class Client extends Model
                 ? $this->dueByInterval($date, $this->payment_interval_days)
                 : false,
         };
+    }
+
+    /**
+     * Nome curto para lugares fora do app, como o Google Agenda: o primeiro
+     * nome e a inicial do último sobrenome ("Ana Beatriz Souza" vira "Ana S.").
+     */
+    public function shortName(): string
+    {
+        $parts = preg_split('/\s+/u', trim($this->name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        if (count($parts) <= 1) {
+            return $parts[0] ?? '';
+        }
+
+        return $parts[0].' '.mb_strtoupper(mb_substr(end($parts), 0, 1)).'.';
     }
 
     /**

@@ -168,9 +168,16 @@
         @hasSection('bleed')
             <main class="pb-24 lg:pb-0">@yield('content')</main>
         @else
-            <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 lg:pt-8 pb-28 lg:pb-12">
+            <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 lg:pt-8 pb-6">
                 @yield('content')
             </main>
+
+            {{-- Fora das telas de largura total (agenda), que ocupam a altura toda. --}}
+            <footer class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-28 lg:pb-8 flex flex-wrap gap-x-4 text-[13px] text-muted">
+                <a href="{{ route('legal.terms') }}" class="inline-flex items-center min-h-11 hover:text-ink hover:underline">Termos de Uso</a>
+                <a href="{{ route('legal.privacy') }}" class="inline-flex items-center min-h-11 hover:text-ink hover:underline">Política de Privacidade</a>
+                <a href="{{ route('profile.edit') }}#seus-dados" class="inline-flex items-center min-h-11 hover:text-ink hover:underline">Seus dados</a>
+            </footer>
         @endif
     </div>
 
@@ -257,8 +264,12 @@
     @endif
 
     <footer class="border-t border-line">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 text-sm text-muted">
-            © {{ date('Y') }} Ìwòrì Agenda
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm text-muted">
+            <span>© {{ date('Y') }} Ìwòrì Agenda</span>
+            <nav aria-label="Documentos" class="flex flex-wrap gap-x-4">
+                <a href="{{ route('legal.terms') }}" class="inline-flex items-center min-h-11 hover:text-ink hover:underline">Termos de Uso</a>
+                <a href="{{ route('legal.privacy') }}" class="inline-flex items-center min-h-11 hover:text-ink hover:underline">Política de Privacidade</a>
+            </nav>
         </div>
     </footer>
 @endauth

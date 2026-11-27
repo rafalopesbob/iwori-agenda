@@ -18,6 +18,12 @@ class SendClientCharge implements ShouldQueue
     use Queueable, SerializesModels;
 
     /**
+     * Cliente, sessão ou conta excluídos de vez enquanto o job esperava na
+     * fila (LGPD): não há mais o que enviar, o job sai da fila sem erro.
+     */
+    public bool $deleteWhenMissingModels = true;
+
+    /**
      * Create a new job instance.
      *
      * Sem datas explícitas, usa o período corrente do ciclo do cliente.

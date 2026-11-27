@@ -8,6 +8,7 @@ use App\Services\GoogleLoginService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -36,9 +37,15 @@ class RegisteredUserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
+            'terms' => ['accepted'],
+        ], [
+            'terms.accepted' => 'Para criar a conta, marque que leu e aceita os Termos de Uso e a Política de Privacidade.',
         ]);
 
-        $user = User::create($validated);
+        // O aceite fica registrado com a versão e a data (LGPD, art. 8º, § 2º:
+        // cabe a quem trata os dados provar o aceite).
+        $user = User::make(Arr::only($validated, ['name', 'email', 'password']))->acceptTerms();
+        $user->save();
 
         // Dispara o e-mail de confirmação (listener padrão do Laravel para MustVerifyEmail).
         event(new Registered($user));

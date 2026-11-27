@@ -15,6 +15,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemoLoginController;
 use App\Http\Controllers\EmailTemplateController;
 use App\Http\Controllers\GoogleCalendarController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\WhatsAppConnectionController;
 use App\Http\Controllers\WhatsAppMessageController;
@@ -23,6 +24,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 })->name('home');
+
+// Termos de Uso e Política de Privacidade: públicos, com ou sem login.
+Route::get('/termos', [LegalController::class, 'terms'])->name('legal.terms');
+Route::get('/privacidade', [LegalController::class, 'privacy'])->name('legal.privacy');
 
 Route::middleware('guest')->group(function () {
     // No ambiente de demonstração ninguém cria conta: todos usam a conta demo.
@@ -59,8 +64,19 @@ Route::middleware('guest')->group(function () {
 });
 
 // auth.session invalida as outras sessões ativas quando a senha é trocada.
-Route::middleware(['auth', 'auth.session'])->group(function () {
+// terms leva à tela de aceite quem não aceitou a versão vigente dos Termos e
+// da Política (sair, exportar os dados e excluir a conta continuam liberados).
+Route::middleware(['auth', 'auth.session', 'terms'])->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+
+    Route::get('/termos/aceite', [LegalController::class, 'showAccept'])->name('legal.accept');
+    Route::post('/termos/aceite', [LegalController::class, 'accept'])->name('legal.accept.store');
+
+    // LGPD (art. 18): portabilidade e eliminação dos dados da conta.
+    Route::get('/profile/export', [ProfileController::class, 'export'])->name('profile.export')
+        ->middleware('throttle:6,1');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy')
+        ->middleware(['not-demo', 'throttle:auth']);
 
     // Confirmação de e-mail: sem ela, nada é enviado aos clientes (middleware 'verified').
     Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
@@ -93,6 +109,12 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     });
 
     Route::resource('clients', ClientController::class);
+    // LGPD: exportar e excluir de vez os dados de um cliente, inclusive de quem
+    // já foi removido (soft delete), a pedido do titular ou do profissional.
+    Route::get('/clients/{client}/export', [ClientController::class, 'export'])->name('clients.export')
+        ->withTrashed()->middleware('throttle:30,1');
+    Route::delete('/clients/{client}/permanently', [ClientController::class, 'purge'])->name('clients.purge')
+        ->withTrashed();
 
     Route::get('/sessions', [ClientSessionController::class, 'index'])->name('sessions.index');
     Route::get('/sessions/create', [ClientSessionController::class, 'create'])->name('sessions.create');

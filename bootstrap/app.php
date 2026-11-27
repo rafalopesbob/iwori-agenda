@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\DisabledInDemo;
+use App\Http\Middleware\EnsureTermsAccepted;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,6 +20,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // comercial de Brasília (o app roda em UTC).
         $schedule->command('charges:dispatch')->dailyAt('09:00')->timezone('America/Sao_Paulo');
 
+        // LGPD (retenção): apaga de vez os clientes removidos há mais tempo que
+        // legal.retention.removed_clients_days (com sessões, cobranças e
+        // comprovantes), as mensagens com falha guardadas na fila e os links de
+        // redefinição de senha vencidos. Logo depois da cobrança, porque no
+        // Render Free o app só está acordado nessa janela (DEPLOY.md, 4.7).
+        $schedule->command('model:prune')->dailyAt('09:01')->timezone('America/Sao_Paulo');
+        $schedule->command('queue:prune-failed', ['--hours' => config('legal.retention.failed_jobs_hours')])
+            ->dailyAt('09:01')->timezone('America/Sao_Paulo');
+        $schedule->command('auth:clear-resets')->dailyAt('09:01')->timezone('America/Sao_Paulo');
+
         // Ambiente de demonstração: a conta demo volta ao estado inicial todo dia.
         if (config('demo.enabled')) {
             $schedule->command('demo:reset')->dailyAt(config('demo.reset_at'))->timezone('America/Sao_Paulo');
@@ -27,10 +40,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // headers X-Forwarded-* dá o IP real ao throttle de login e detecta o HTTPS.
         $middleware->trustProxies(at: '*');
 
-        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        $middleware->append(SecurityHeaders::class);
 
         $middleware->alias([
-            'not-demo' => \App\Http\Middleware\DisabledInDemo::class,
+            'not-demo' => DisabledInDemo::class,
+            'terms' => EnsureTermsAccepted::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -233,5 +233,25 @@
             </div>
         </form>
     </div>
+
+    {{-- LGPD: portabilidade e exclusão da conta --}}
+    <div id="seus-dados" class="bg-white rounded-2xl border border-line p-6 sm:p-8 scroll-mt-6">
+        <h2 class="text-lg font-semibold tracking-tight text-ink">Seus dados</h2>
+        <p class="text-sm text-muted mt-1 mb-5">
+            Baixe uma cópia de tudo o que está na sua conta, inclusive os clientes, as sessões, as cobranças e as anotações,
+            num arquivo que outros sistemas conseguem ler. Veja também a
+            <a href="{{ route('legal.privacy') }}" class="font-medium text-brand hover:underline">Política de Privacidade</a>
+            e os <a href="{{ route('legal.terms') }}" class="font-medium text-brand hover:underline">Termos de Uso</a>.
+        </p>
+
+        <a href="{{ route('profile.export') }}"
+           class="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl border border-line-strong bg-white text-ink hover:bg-canvas text-sm font-semibold transition-colors">
+            Exportar meus dados
+        </a>
+
+        <div class="mt-6">
+            @include('profile._delete-account')
+        </div>
+    </div>
 </div>
 @endsection

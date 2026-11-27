@@ -2,13 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\DeleteAccountRequest;
 use App\Http\Requests\UpdatePasswordRequest;
 use App\Http\Requests\UpdateProfilePhotoRequest;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Services\GoogleCalendarService;
+use App\Services\PersonalDataEraser;
+use App\Services\PersonalDataExporter;
 use App\Services\WhatsAppService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -131,6 +136,41 @@ class ProfileController extends Controller
 
         return redirect()->route('profile.edit')
             ->with('status', 'Foto de perfil removida.');
+    }
+
+    /**
+     * Baixa uma cópia de todos os dados da conta em JSON (LGPD, art. 18, II e V).
+     */
+    public function export(Request $request, PersonalDataExporter $exporter): JsonResponse
+    {
+        return response()->json(
+            $exporter->forUser($request->user()),
+            200,
+            [
+                'Content-Disposition' => 'attachment; filename="iwori-meus-dados-'.now()->format('Y-m-d').'.json"',
+                'Cache-Control' => 'private, no-store',
+            ],
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        );
+    }
+
+    /**
+     * Exclui a conta e todos os dados dela (LGPD, art. 18, VI).
+     */
+    public function destroy(DeleteAccountRequest $request, PersonalDataEraser $eraser): RedirectResponse
+    {
+        $user = $request->user();
+
+        Auth::guard('web')->logout();
+
+        $eraser->eraseUser($user);
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        // O login mostra o aviso de status (a página inicial não tem esse espaço).
+        return redirect()->route('login')
+            ->with('status', 'Sua conta e os dados dela foram excluídos.');
     }
 
     /**

@@ -50,7 +50,7 @@
             <label for="notes" class="block text-sm font-medium text-ink mb-1.5">Anotações</label>
             <textarea id="notes" name="notes" rows="3"
                       class="w-full rounded-xl border border-line-strong bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-subtle focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25">{{ old('notes', $session->notes) }}</textarea>
-            <p class="text-[13px] text-muted mt-1.5">Armazenadas criptografadas — visíveis apenas para você.</p>
+            <p class="text-[13px] text-muted mt-1.5">Criptografadas e visíveis só para você. Registre só o necessário: este campo não substitui o prontuário.</p>
             @error('notes')
                 <p class="text-sm text-danger-ink mt-1.5">{{ $message }}</p>
             @enderror

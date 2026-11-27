@@ -82,7 +82,7 @@
                 <dt class="font-semibold">Vai</dt>
                 <dd class="mt-1 text-muted">
                     As sessões agendadas de hoje em diante, assim que você conecta. Depois, toda sessão nova, reagendada ou arrastada.
-                    O evento se chama "Sessão — nome do cliente" e tem o horário e a duração da sessão.
+                    O evento se chama "Sessão — primeiro nome e inicial do sobrenome" (por exemplo, "Sessão — Ana S."), para não expor o nome completo do cliente fora do app, e tem o horário e a duração da sessão.
                 </dd>
             </div>
             <div>

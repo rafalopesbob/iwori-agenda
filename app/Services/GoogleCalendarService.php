@@ -162,13 +162,26 @@ class GoogleCalendarService
             return;
         }
 
+        $this->deleteEventById($user, $session->google_event_id);
+
+        $session->forceFill(['google_event_id' => null])->save();
+    }
+
+    /**
+     * Remove um evento pelo ID, sem precisar da sessão (ex.: sessões que já
+     * foram excluídas de vez junto com o cliente).
+     */
+    public function deleteEventById(User $user, string $eventId): void
+    {
+        if (! $this->isConfigured() || ! $user->hasGoogleCalendar()) {
+            return;
+        }
+
         $response = Http::withToken($this->accessToken($user))
-            ->delete(self::EVENTS_URL.'/'.$session->google_event_id);
+            ->delete(self::EVENTS_URL.'/'.$eventId);
 
-        // 404/410 significam que o evento já não existe no Google — ok limpar.
+        // 404/410 significam que o evento já não existe no Google — ok.
         if ($response->successful() || in_array($response->status(), [404, 410])) {
-            $session->forceFill(['google_event_id' => null])->save();
-
             return;
         }
 
@@ -211,7 +224,9 @@ class GoogleCalendarService
         $format = 'Y-m-d\TH:i:s';
 
         return [
-            'summary' => 'Sessão — '.$session->client->name,
+            // Nome curto (Ana S.): o evento fica numa conta de terceiros e pode
+            // aparecer em notificações e agendas compartilhadas (LGPD, minimização).
+            'summary' => 'Sessão — '.$session->client->shortName(),
             // Sem anotações nem valores: o evento fica numa conta de terceiros.
             'description' => "Agendado pelo Iwori Agenda.\nAbrir a sessão: ".route('sessions.edit', $session),
             'start' => [

@@ -89,6 +89,9 @@ O serviço da demo pede o mesmo conjunto, com `DB_HOST`, `DB_USERNAME` e `DB_PAS
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sincronização com o Google Calendar e login com Google |
 | `WHATSAPP_ENABLED` | `false` desliga o envio automático por WhatsApp para todos (padrão: ligado). Não há número do sistema: cada profissional conecta o próprio na tela **WhatsApp** do app. |
 | `WHATSAPP_API_VERSION` | Versão da Graph API da Meta (padrão `v25.0`). Troque quando a Meta anunciar o fim da versão em uso. |
+| `LEGAL_CONTROLLER_NAME`, `LEGAL_CONTROLLER_DOCUMENT`, `LEGAL_CONTROLLER_ADDRESS` | Nome, CNPJ e endereço de quem responde pelo app, mostrados em `/termos` e `/privacidade`. Sem eles, aparece só o `APP_NAME`. |
+| `LEGAL_CONTACT_EMAIL` | E-mail do canal do titular (LGPD, art. 18) e do encarregado. Sem ele, vale o `MAIL_FROM_ADDRESS`. |
+| `LGPD_REMOVED_CLIENT_RETENTION_DAYS` | Dias que um cliente removido fica guardado antes de ser apagado de vez (padrão `1825`, 5 anos; `0` desliga). Veja [docs/LGPD.md](docs/LGPD.md). |
 
 > ⚠️ **O `APP_KEY` de produção nunca pode mudar.** As anotações de clientes, sessões e cobranças e os tokens do Google e do WhatsApp são gravados criptografados com ele. Trocar a chave deixa esses dados ilegíveis. Guarde-a num gerenciador de senhas e não reutilize a chave local.
 
@@ -267,6 +270,8 @@ Para rodar os testes num TiDB local, igual ao da nuvem: `docker run -d -p 127.0.
 - [ ] No R2, bucket sem acesso público e token só com **Object Read & Write** no bucket `iwori-uploads`.
 - [ ] Opcional: no TiDB Cloud, limite o acesso ao *Public Endpoint* aos IPs de saída do Render (painel do serviço no Render → *Connect → Outbound*).
 - [ ] Se algum segredo vazar, gere outro no provedor e atualize no Render. Exceção: o `APP_KEY`, que só deve ser trocado com um plano de recriptografia dos dados.
+- [x] LGPD no app: Termos e Política em `/termos` e `/privacidade`, aceite registrado (versão e data), exportação e exclusão da conta e de cada cliente, limpeza automática dos dados removidos e fila criptografada. Detalhes em [docs/LGPD.md](docs/LGPD.md).
+- [ ] LGPD fora do app: `LEGAL_CONTACT_EMAIL` (e CNPJ, quando houver) no Render, revisão dos textos por um advogado e as pendências da seção 5 do [docs/LGPD.md](docs/LGPD.md).
 
 ## 7. Limitações do plano gratuito
 

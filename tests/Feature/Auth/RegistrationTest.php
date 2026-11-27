@@ -29,6 +29,7 @@ class RegistrationTest extends TestCase
             'email' => 'pro@iwori.com',
             'password' => 'Senha@Forte123',
             'password_confirmation' => 'Senha@Forte123',
+            'terms' => '1',
         ]);
 
         $this->assertAuthenticated();
@@ -43,6 +44,7 @@ class RegistrationTest extends TestCase
             'email' => 'pro@iwori.com',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'terms' => '1',
         ]);
 
         $response->assertSessionHasErrors('password');
@@ -59,6 +61,7 @@ class RegistrationTest extends TestCase
             'email' => 'pro@iwori.com',
             'password' => 'Senha@Forte123',
             'password_confirmation' => 'Senha@Forte123',
+            'terms' => '1',
         ]);
 
         $response->assertSessionHasErrors('email');

@@ -4,13 +4,24 @@ namespace App\Jobs;
 
 use App\Models\User;
 use App\Services\WhatsAppService;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\SerializesModels;
 
-class SendWhatsappMessage implements ShouldQueue
+/**
+ * Criptografado na fila (ShouldBeEncrypted): o celular e o nome do cliente e
+ * o valor da cobrança não ficam em texto puro nas tabelas jobs e failed_jobs.
+ */
+class SendWhatsappMessage implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable, SerializesModels;
+
+    /**
+     * Cliente, sessão ou conta excluídos de vez enquanto o job esperava na
+     * fila (LGPD): não há mais o que enviar, o job sai da fila sem erro.
+     */
+    public bool $deleteWhenMissingModels = true;
 
     /**
      * Tentativas antes de desistir: falhas da Cloud API costumam ser passageiras.

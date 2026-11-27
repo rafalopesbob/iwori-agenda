@@ -9,6 +9,7 @@ use App\Models\Client;
 use App\Models\ClientSession;
 use App\Models\User;
 use App\Notifications\VerifyEmailQueued;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -46,6 +47,7 @@ class EmailVerificationTest extends TestCase
             'email' => 'nova@teste.com',
             'password' => 'Senha-Forte-123!',
             'password_confirmation' => 'Senha-Forte-123!',
+            'terms' => '1',
         ])->assertRedirect('/dashboard');
 
         $user = User::where('email', 'nova@teste.com')->firstOrFail();
@@ -56,7 +58,7 @@ class EmailVerificationTest extends TestCase
     public function test_link_de_confirmacao_vai_pela_fila(): void
     {
         $this->assertInstanceOf(
-            \Illuminate\Contracts\Queue\ShouldQueue::class,
+            ShouldQueue::class,
             new VerifyEmailQueued,
         );
     }

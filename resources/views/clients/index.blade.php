@@ -34,6 +34,7 @@
             <option value="">Todos</option>
             <option value="active" @selected($situation === 'active')>Ativos</option>
             <option value="inactive" @selected($situation === 'inactive')>Inativos</option>
+            <option value="removed" @selected($situation === 'removed')>Removidos</option>
         </select>
     </div>
     <div class="w-[calc(50%-0.375rem)] sm:w-auto">
@@ -79,16 +80,23 @@
                     @foreach ($clients as $client)
                         <tr class="hover:bg-canvas transition-colors">
                             <td class="px-5 py-3.5">
-                                <a href="{{ route('clients.show', $client) }}" class="font-medium text-brand hover:underline">
-                                    {{ $client->name }}
-                                </a>
+                                @if ($client->trashed())
+                                    {{-- Removido: a ficha não abre mais, só exportar ou excluir de vez. --}}
+                                    <span class="font-medium text-ink">{{ $client->name }}</span>
+                                @else
+                                    <a href="{{ route('clients.show', $client) }}" class="font-medium text-brand hover:underline">
+                                        {{ $client->name }}
+                                    </a>
+                                @endif
                             </td>
                             <td class="px-5 py-3.5 text-muted">
                                 {{ $client->phone ?? $client->email ?? '—' }}
                             </td>
                             <td class="px-5 py-3.5 text-ink tabular-nums whitespace-nowrap">R$ {{ number_format($client->session_value, 2, ',', '.') }}</td>
                             <td class="px-5 py-3.5">
-                                @if ($client->active)
+                                @if ($client->trashed())
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold bg-danger-tint text-danger-ink">Removido em {{ $client->deleted_at->format('d/m/Y') }}</span>
+                                @elseif ($client->active)
                                     <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold bg-accent-tint text-accent-ink">Ativo</span>
                                 @else
                                     <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold bg-neutral-tint text-muted">Inativo</span>
@@ -96,15 +104,21 @@
                             </td>
                             <td class="px-5 py-2 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center justify-end gap-1">
-                                    <a href="{{ route('clients.edit', $client) }}"
-                                       class="inline-flex items-center min-h-10 px-2 font-medium text-brand hover:underline">Editar</a>
-                                    <form method="POST" action="{{ route('clients.destroy', $client) }}" class="inline"
-                                          onsubmit="return confirm(@js('Remover o cliente '.$client->name.'? O histórico de sessões será preservado.'));">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit"
-                                                class="inline-flex items-center min-h-10 px-2 font-medium text-danger-ink hover:underline cursor-pointer">Remover</button>
-                                    </form>
+                                    @if ($client->trashed())
+                                        <a href="{{ route('clients.export', $client) }}"
+                                           class="inline-flex items-center min-h-10 px-2 font-medium text-brand hover:underline">Exportar</a>
+                                        @include('clients._purge-form', ['purgeLabel' => 'Excluir de vez'])
+                                    @else
+                                        <a href="{{ route('clients.edit', $client) }}"
+                                           class="inline-flex items-center min-h-10 px-2 font-medium text-brand hover:underline">Editar</a>
+                                        <form method="POST" action="{{ route('clients.destroy', $client) }}" class="inline"
+                                              onsubmit="return confirm(@js('Remover o cliente '.$client->name.'? O histórico de sessões e cobranças é preservado e fica em Situação → Removidos.'));">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                    class="inline-flex items-center min-h-10 px-2 font-medium text-danger-ink hover:underline cursor-pointer">Remover</button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

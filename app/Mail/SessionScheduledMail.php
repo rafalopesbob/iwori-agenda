@@ -6,6 +6,7 @@ use App\Enums\EmailTemplateType;
 use App\Models\ClientSession;
 use App\Services\EmailTemplateService;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
@@ -13,9 +14,19 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
-class SessionScheduledMail extends Mailable implements ShouldQueue
+/**
+ * Criptografado na fila (ShouldBeEncrypted): o texto já renderizado (nome do
+ * cliente, data e hora) não fica legível nas tabelas jobs e failed_jobs.
+ */
+class SessionScheduledMail extends Mailable implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable, SerializesModels;
+
+    /**
+     * Cliente, sessão ou conta excluídos de vez enquanto o job esperava na
+     * fila (LGPD): não há mais o que enviar, o job sai da fila sem erro.
+     */
+    public bool $deleteWhenMissingModels = true;
 
     public string $renderedSubject;
 

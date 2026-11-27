@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Notifications\ResetPasswordQueued;
 use App\Notifications\VerifyEmailQueued;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -24,13 +25,14 @@ class PortugueseUiTest extends TestCase
         $this->withoutVite();
     }
 
-    private function cadastro(array $dados): \Illuminate\Testing\TestResponse
+    private function cadastro(array $dados): TestResponse
     {
         return $this->from('/register')->post('/register', $dados + [
             'name' => 'Ana Teste',
             'email' => 'ana@teste.com',
             'password' => 'Senha-Forte-123!',
             'password_confirmation' => 'Senha-Forte-123!',
+            'terms' => '1',
         ]);
     }
 
@@ -99,7 +101,7 @@ class PortugueseUiTest extends TestCase
 
             $this->assertStringContainsString('Se o botão', $html);
             $this->assertStringContainsString('Todos os direitos reservados.', $html);
-            $this->assertStringNotContainsString("having trouble", $html);
+            $this->assertStringNotContainsString('having trouble', $html);
             $this->assertStringNotContainsString('All rights reserved', $html);
         }
     }
@@ -115,8 +117,9 @@ class PortugueseUiTest extends TestCase
         $register->assertSee('aria-controls="password_confirmation"', false);
 
         $profile = $this->actingAs(User::factory()->create())->get('/profile')->assertOk();
-        // Senha atual (troca de e-mail), senha atual, nova senha e confirmação.
-        $this->assertSame(4, substr_count($profile->getContent(), 'aria-label="Mostrar senha"'));
+        // Senha atual (troca de e-mail), senha atual, nova senha, confirmação
+        // e a senha que confirma a exclusão da conta (Seus dados).
+        $this->assertSame(5, substr_count($profile->getContent(), 'aria-label="Mostrar senha"'));
         $profile->assertSee('x-bind:required="email !== original"', false);
     }
 

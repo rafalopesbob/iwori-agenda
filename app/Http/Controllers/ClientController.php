@@ -8,8 +8,12 @@ use App\Http\Requests\StoreClientRequest;
 use App\Http\Requests\UpdateClientRequest;
 use App\Models\Client;
 use App\Services\ClientHistoryService;
+use App\Services\PersonalDataEraser;
+use App\Services\PersonalDataExporter;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ClientController extends Controller
@@ -22,7 +26,9 @@ class ClientController extends Controller
         $this->authorize('viewAny', Client::class);
 
         $search = trim((string) $request->query('q'));
-        $situation = in_array($request->query('situation'), ['active', 'inactive'], true)
+        // "removed" lista os clientes removidos (soft delete), para exportar ou
+        // excluir de vez os dados deles a pedido do titular.
+        $situation = in_array($request->query('situation'), ['active', 'inactive', 'removed'], true)
             ? (string) $request->query('situation')
             : null;
         $channel = BillingChannel::tryFrom((string) $request->query('channel'));
@@ -45,7 +51,8 @@ class ClientController extends Controller
                     );
                 }
             }))
-            ->when($situation, fn ($query) => $query->where('active', $situation === 'active'))
+            ->when($situation === 'removed', fn ($query) => $query->onlyTrashed())
+            ->when(in_array($situation, ['active', 'inactive'], true), fn ($query) => $query->where('active', $situation === 'active'))
             ->when($channel, fn ($query) => $query->where('billing_channel', $channel->value))
             ->orderBy('name')
             ->paginate(15)
@@ -153,5 +160,49 @@ class ClientController extends Controller
 
         return redirect()->route('clients.index')
             ->with('status', 'Cliente removido com sucesso.');
+    }
+
+    /**
+     * Baixa os dados do cliente em JSON, para atender a um pedido de acesso ou
+     * portabilidade do próprio cliente (LGPD, art. 18, II e V). Vale também
+     * para clientes removidos.
+     */
+    public function export(Client $client, PersonalDataExporter $exporter): JsonResponse
+    {
+        $this->authorize('view', $client);
+
+        return response()->json(
+            $exporter->forClient($client),
+            200,
+            [
+                'Content-Disposition' => 'attachment; filename="'.$this->exportFilename($client).'"',
+                'Cache-Control' => 'private, no-store',
+            ],
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        );
+    }
+
+    /**
+     * Exclui de vez o cliente, com sessões, cobranças, comprovantes e os
+     * eventos no Google Agenda (LGPD, art. 18, VI). Diferente do "Remover",
+     * que preserva o histórico.
+     */
+    public function purge(Client $client, PersonalDataEraser $eraser): RedirectResponse
+    {
+        $this->authorize('forceDelete', $client);
+
+        $name = $client->name;
+        $eraser->eraseClient($client);
+
+        return redirect()->route('clients.index')
+            ->with('status', 'Os dados de '.$name.' foram excluídos definitivamente.');
+    }
+
+    /**
+     * Nome do arquivo exportado: sem acentos nem espaços, para abrir em qualquer sistema.
+     */
+    protected function exportFilename(Client $client): string
+    {
+        return 'iwori-cliente-'.(Str::slug($client->name) ?: $client->id).'-'.now()->format('Y-m-d').'.json';
     }
 }

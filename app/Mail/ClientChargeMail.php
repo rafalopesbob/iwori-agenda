@@ -9,6 +9,7 @@ use App\Services\ChargeEmailTracker;
 use App\Services\EmailTemplateService;
 use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
@@ -18,9 +19,20 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Collection;
 use Throwable;
 
-class ClientChargeMail extends Mailable implements ShouldQueue
+/**
+ * Criptografado na fila (ShouldBeEncrypted): o assunto e o corpo já
+ * renderizados (nome do cliente, sessões e valores) não ficam legíveis nas
+ * tabelas jobs e failed_jobs.
+ */
+class ClientChargeMail extends Mailable implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable, SerializesModels;
+
+    /**
+     * Cliente, sessão ou conta excluídos de vez enquanto o job esperava na
+     * fila (LGPD): não há mais o que enviar, o job sai da fila sem erro.
+     */
+    public bool $deleteWhenMissingModels = true;
 
     public string $renderedSubject;
 

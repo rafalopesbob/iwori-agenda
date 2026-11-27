@@ -58,7 +58,29 @@ class User extends Authenticatable implements MustVerifyEmail
             'google_token_expires_at' => 'datetime',
             'whatsapp_token' => 'encrypted',
             'whatsapp_connected_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
         ];
+    }
+
+    /**
+     * O profissional aceitou a versão vigente dos Termos de Uso e da
+     * Política de Privacidade (config legal.version)?
+     */
+    public function hasAcceptedCurrentTerms(): bool
+    {
+        return $this->terms_accepted_at !== null
+            && $this->terms_version === config('legal.version');
+    }
+
+    /**
+     * Registra o aceite da versão vigente. Não salva: quem chama decide.
+     */
+    public function acceptTerms(): static
+    {
+        return $this->forceFill([
+            'terms_version' => config('legal.version'),
+            'terms_accepted_at' => now(),
+        ]);
     }
 
     /**

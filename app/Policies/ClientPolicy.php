@@ -46,4 +46,12 @@ class ClientPolicy
     {
         return $client->user_id === $user->id;
     }
+
+    /**
+     * Apenas o profissional responsável pode excluir de vez os dados do cliente.
+     */
+    public function forceDelete(User $user, Client $client): bool
+    {
+        return $client->user_id === $user->id;
+    }
 }

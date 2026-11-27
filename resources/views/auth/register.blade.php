@@ -47,6 +47,8 @@
             <x-password-input id="password_confirmation" name="password_confirmation" required autocomplete="new-password" />
         </div>
 
+        @include('legal._accept-checkbox')
+
         <button type="submit" class="inline-flex w-full items-center justify-center gap-2 min-h-11 px-5 rounded-xl bg-brand hover:bg-brand-dark text-white text-sm font-semibold transition-colors">
             Criar conta
         </button>
@@ -54,6 +56,7 @@
 
     @if ($googleLogin)
         @include('auth._google-button', ['label' => 'Criar conta com Google'])
+        <p class="mt-2 text-center text-[13px] text-muted">Pelo Google, você aceita os termos logo depois de entrar.</p>
     @endif
 
     <p class="mt-4 flex flex-wrap items-center justify-center gap-x-1 text-sm text-muted">

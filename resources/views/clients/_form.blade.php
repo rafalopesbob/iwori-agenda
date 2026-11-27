@@ -148,7 +148,7 @@
 <div>
     <label for="notes" class="{{ $label }}">Anotações</label>
     <textarea id="notes" name="notes" rows="4" class="{{ $field }}">{{ old('notes', $client->notes ?? '') }}</textarea>
-    <p class="text-[13px] text-muted mt-1.5">Armazenadas criptografadas — visíveis apenas para você.</p>
+    <p class="text-[13px] text-muted mt-1.5">Criptografadas e visíveis só para você. Registre só o necessário: este campo não substitui o prontuário.</p>
     @error('notes')
         <p class="{{ $error }}">{{ $message }}</p>
     @enderror

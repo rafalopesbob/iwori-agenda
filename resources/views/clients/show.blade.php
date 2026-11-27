@@ -300,5 +300,22 @@
             @endif
         </div>
     </section>
+
+    {{-- LGPD: pedidos do próprio cliente sobre os dados dele (art. 18) --}}
+    <section class="mt-8 rounded-2xl border border-line bg-white p-6 sm:p-8" aria-labelledby="dados_titulo">
+        <h2 id="dados_titulo" class="text-lg font-semibold tracking-tight text-ink">Dados do cliente</h2>
+        <p class="text-sm text-muted mt-1">
+            Se {{ $client->name }} pedir uma cópia dos dados ou a exclusão deles, atenda por aqui.
+            “Remover”, na lista, só tira o cliente da agenda e preserva o histórico; “Excluir definitivamente” apaga tudo.
+        </p>
+        <div class="mt-4 flex flex-wrap items-center gap-3">
+            <a href="{{ route('clients.export', $client) }}"
+               class="inline-flex items-center min-h-11 px-4 rounded-xl border border-line-strong bg-white hover:bg-canvas text-sm font-semibold transition-colors">Exportar dados</a>
+            @include('clients._purge-form', [
+                'purgeLabel' => 'Excluir definitivamente',
+                'purgeClass' =>'inline-flex items-center min-h-11 px-4 rounded-xl border border-danger/40 bg-white hover:bg-danger-tint text-sm font-semibold text-danger-ink transition-colors cursor-pointer',
+            ])
+        </div>
+    </section>
 </div>
 @endsection

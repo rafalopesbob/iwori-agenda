@@ -173,7 +173,7 @@ class GoogleCalendarTest extends TestCase
         $this->assertSame('evt-criado-123', $session->fresh()->google_event_id);
         Http::assertSent(function ($request) {
             return str_contains($request->url(), 'calendar/v3/calendars/primary/events')
-                && $request['summary'] === 'Sessão — Maria Silva'
+                && $request['summary'] === 'Sessão — Maria S.'
                 && str_contains($request['start']['dateTime'], '2026-07-20T14:00');
         });
     }
