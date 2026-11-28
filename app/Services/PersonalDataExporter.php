@@ -102,6 +102,8 @@ class PersonalDataExporter
     {
         return [
             'nome' => $client->name,
+            'menor_de_idade' => $client->is_minor,
+            'responsavel_legal' => $client->guardian_name,
             'email' => $client->email,
             'celular' => $client->phone,
             'valor_da_sessao' => (float) $client->session_value,

@@ -13,7 +13,12 @@
 
         <div>
             <label for="email" class="block text-sm font-medium text-ink mb-1.5">E-mail</label>
+            {{-- O link do e-mail traz o endereço depois do "#" (não chega ao servidor nem aos
+                 logs). Aqui ele preenche o campo e sai da barra de endereço e do histórico. --}}
             <input id="email" type="email" name="email" value="{{ old('email', $email) }}" required autocomplete="username"
+                   x-data x-init="const match = location.hash.match(/email=([^&]+)/);
+                                  if (match && ! $el.value) { $el.value = decodeURIComponent(match[1]); }
+                                  if (match) { history.replaceState(null, '', location.pathname + location.search); }"
                    class="w-full rounded-xl border border-line-strong bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-subtle focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25">
             @error('email')
                 <p class="text-sm text-danger-ink mt-1.5">{{ $message }}</p>

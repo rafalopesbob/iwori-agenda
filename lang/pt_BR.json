@@ -11,5 +11,5 @@
     "results": "resultados",
     "Go to page :page": "Ir para a página :page",
     "Forbidden": "Acesso negado",
-    "Invalid signature.": "Este link não é válido. Abra de novo pelo e-mail que você recebeu, sem cortar o endereço."
+    "Invalid signature.": "Este link não é válido. Use o link do e-mail mais recente, sem cortar o endereço."
 }

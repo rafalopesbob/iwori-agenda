@@ -93,7 +93,7 @@ O serviço da demo pede o mesmo conjunto, com `DB_HOST`, `DB_USERNAME` e `DB_PAS
 | `LEGAL_CONTACT_EMAIL` | E-mail do canal do titular (LGPD, art. 18) e do encarregado. Sem ele, vale o `MAIL_FROM_ADDRESS`. |
 | `LGPD_REMOVED_CLIENT_RETENTION_DAYS` | Dias que um cliente removido fica guardado antes de ser apagado de vez (padrão `1825`, 5 anos; `0` desliga). Veja [docs/LGPD.md](docs/LGPD.md). |
 
-> ⚠️ **O `APP_KEY` de produção nunca pode mudar.** As anotações de clientes, sessões e cobranças e os tokens do Google e do WhatsApp são gravados criptografados com ele. Trocar a chave deixa esses dados ilegíveis. Guarde-a num gerenciador de senhas e não reutilize a chave local.
+> ⚠️ **Nunca troque o `APP_KEY` de produção direto.** As anotações de clientes, sessões e cobranças e os tokens do Google e do WhatsApp são gravados criptografados com ele. Trocar a chave sem o passo 4.8 deixa esses dados ilegíveis. Guarde-a num gerenciador de senhas e não reutilize a chave local.
 
 ## 4. Passo a passo
 
@@ -250,6 +250,21 @@ No plano Free, o serviço **dorme após 15 minutos sem acessos** e, dormindo, o 
 
 O app acorda em cerca de 1 minuto e roda `charges:dispatch` às 09:00. A fila envia as cobranças antes de ele dormir de novo.
 
+### 4.8 Trocar a `APP_KEY` (se vazar ou por rotina)
+
+O Laravel aceita chaves antigas em `APP_PREVIOUS_KEYS`: ele lê os dados com qualquer uma delas e grava sempre com a atual. O comando `data:reencrypt` regrava tudo com a chave nova, e aí a antiga pode sair.
+
+1. Gere a chave nova (passo 4.1) e guarde-a no gerenciador de senhas.
+2. No Render, em *Environment* do serviço, de uma vez:
+   - `APP_PREVIOUS_KEYS` = a chave **atual** (a que vai sair);
+   - `APP_KEY` = a chave **nova**;
+   - `REENCRYPT_DATA` = `1`.
+3. Salve. No deploy, o contêiner roda `php artisan data:reencrypt`. Confira nos logs a linha `Recriptografados: N registros. Falhas: 0.`
+4. Apague `REENCRYPT_DATA`.
+5. Deixe a `APP_PREVIOUS_KEYS` por pelo menos 7 dias: sessões abertas, mensagens na fila e os links "parar o WhatsApp" dos e-mails já enviados ainda usam a chave antiga. Depois, apague-a. Links antigos passam a mostrar "Este link não é válido", e os e-mails seguintes levam links novos.
+
+Se a troca for por vazamento, siga também o [plano de incidentes](docs/INCIDENTES.md).
+
 ## 5. Ambiente local x nuvem
 
 O mesmo código lê as variáveis de cada ambiente, sem `if` no código:
@@ -279,12 +294,12 @@ Para rodar os testes num TiDB local, igual ao da nuvem: `docker run -d -p 127.0.
 - [x] Confirmação de e-mail obrigatória antes de qualquer envio a clientes (cobranças, confirmação de sessão, cobrança diária). O link sai pela fila: exige SMTP configurado, worker ativo (`RUN_WORKERS`) e `APP_URL` correto. Contas criadas antes desta mudança foram marcadas como confirmadas pela migration `mark_existing_users_as_verified`.
 - [x] Conexão com o banco por TLS, validando o certificado do TiDB Cloud com as CAs públicas do sistema.
 - [ ] `DEMO_MODE` definido **só** no serviço `iwori-agenda-demo`, que usa uma instância própria do TiDB Cloud (seção 8).
-- [ ] `APP_KEY` exclusivo de produção, guardado fora do repositório e **nunca trocado**.
+- [ ] `APP_KEY` exclusivo de produção, guardado fora do repositório e trocado só pelo passo 4.8.
 - [ ] Segredos (`APP_KEY`, `DB_PASSWORD`, chave SMTP, `GOOGLE_CLIENT_SECRET`) só no painel do Render. Nunca em commits, issues ou chats. (Os tokens do WhatsApp de cada profissional ficam criptografados no banco.)
 - [ ] Na Brevo, use a **chave SMTP**, não a senha da conta.
 - [ ] No R2, bucket sem acesso público e token só com **Object Read & Write** no bucket `iwori-uploads`.
 - [ ] Opcional: no TiDB Cloud, limite o acesso ao *Public Endpoint* aos IPs de saída do Render (painel do serviço no Render → *Connect → Outbound*).
-- [ ] Se algum segredo vazar, gere outro no provedor e atualize no Render. Exceção: o `APP_KEY`, que só deve ser trocado com um plano de recriptografia dos dados.
+- [ ] Se algum segredo vazar, gere outro no provedor e atualize no Render. Exceção: o `APP_KEY`, que se troca pelo passo 4.8.
 - [x] LGPD no app: Termos e Política em `/termos` e `/privacidade`, aceite registrado (versão e data), exportação e exclusão da conta e de cada cliente, limpeza automática dos dados removidos e fila criptografada. Detalhes em [docs/LGPD.md](docs/LGPD.md).
 - [ ] LGPD fora do app: `LEGAL_CONTACT_EMAIL` (e CNPJ, quando houver) no Render, revisão dos textos por um advogado e as pendências da seção 5 do [docs/LGPD.md](docs/LGPD.md).
 

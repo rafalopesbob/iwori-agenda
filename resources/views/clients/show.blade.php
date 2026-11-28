@@ -12,6 +12,7 @@
     }
 
     $details = [
+        ...($client->is_minor ? ['Responsável legal' => $client->guardian_name ?? '—'] : []),
         'E-mail' => $client->email ?? '—',
         'Telefone' => $client->phone ?? '—',
         'Valor da sessão' => 'R$ '.number_format($client->session_value, 2, ',', '.'),
@@ -39,6 +40,9 @@
             <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $client->active ? 'bg-accent-tint text-accent-ink' : 'bg-neutral-tint text-muted' }}">
                 {{ $client->active ? 'Ativo' : 'Inativo' }}
             </span>
+            @if ($client->is_minor)
+                <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold bg-warn-tint text-warn-ink">Menor de idade</span>
+            @endif
         </div>
         <a href="{{ route('clients.edit', $client) }}"
            class="inline-flex items-center gap-2 min-h-11 px-4 rounded-xl border border-line-strong bg-white hover:bg-canvas text-sm font-semibold transition-colors">Editar</a>

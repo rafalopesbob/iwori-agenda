@@ -94,10 +94,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Texto do e-mail de "esqueci minha senha".
         ResetPassword::toMailUsing(function (object $notifiable, string $token) {
-            $url = url(route('password.reset', [
-                'token' => $token,
-                'email' => $notifiable->getEmailForPasswordReset(),
-            ], false));
+            // O e-mail vai depois do "#": o navegador não envia essa parte ao
+            // servidor, então ela não fica nos logs de acesso (LGPD, minimização).
+            // A tela de nova senha preenche o campo com ela; sem JavaScript, a
+            // pessoa digita o e-mail.
+            $url = url(route('password.reset', ['token' => $token], false))
+                .'#email='.rawurlencode($notifiable->getEmailForPasswordReset());
 
             $expire = config('auth.passwords.'.config('auth.defaults.passwords').'.expire');
 

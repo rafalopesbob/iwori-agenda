@@ -31,7 +31,7 @@ Escolha o que se aplica:
   - arquivos: novo token do R2 e revogação do antigo;
   - Google: novo client secret no Google Cloud Console;
   - WhatsApp: cada profissional gera um novo token na Meta e reconecta.
-- **`APP_KEY` vazada:** ela decifra anotações, tokens e a fila. Gere uma nova, coloque a antiga em `APP_PREVIOUS_KEYS` (o Laravel ainda lê os dados antigos) e recriptografe os campos antes de remover a chave antiga. Não troque a chave sem esse passo: os dados ficam ilegíveis.
+- **`APP_KEY` vazada:** ela decifra anotações, tokens e a fila. Troque-a pelo passo 4.8 do [DEPLOY.md](../DEPLOY.md): a antiga vai para `APP_PREVIOUS_KEYS` e o comando `data:reencrypt` regrava os dados com a nova. Nunca troque a chave direto: os dados ficam ilegíveis. Depois, os tokens do Google e da Meta também devem ser renovados (desconectar e conectar de novo), porque quem tinha a chave pode ter lido os tokens.
 
 ## 3. Avaliar
 

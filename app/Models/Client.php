@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\URL;
 // user_id fica fora do Fillable de propósito: o vínculo com o profissional
 // deve ser feito via relacionamento ($user->clients()->create(...)), nunca
 // vindo do request. whatsapp_opt_in_at idem: só via setWhatsappOptIn().
-#[Fillable(['name', 'email', 'phone', 'session_value', 'notes', 'active', 'payment_cycle', 'payment_day', 'payment_interval_days', 'billing_channel'])]
+#[Fillable(['name', 'is_minor', 'guardian_name', 'email', 'phone', 'session_value', 'notes', 'active', 'payment_cycle', 'payment_day', 'payment_interval_days', 'billing_channel'])]
 class Client extends Model
 {
     /** @use HasFactory<ClientFactory> */
@@ -63,6 +63,7 @@ class Client extends Model
         return [
             'session_value' => 'decimal:2',
             'active' => 'boolean',
+            'is_minor' => 'boolean',
             'notes' => 'encrypted',
             'payment_cycle' => PaymentCycle::class,
             'billing_channel' => BillingChannel::class,

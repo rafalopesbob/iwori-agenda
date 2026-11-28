@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
 
 class SecurityHeaders
@@ -25,6 +26,40 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
+        // Com o Vite em modo dev (npm run dev), os arquivos vêm de outra porta e
+        // por websocket: a CSP ficaria no caminho. Em produção sempre vale.
+        if (! Vite::isRunningHot()) {
+            $response->headers->set('Content-Security-Policy', self::contentSecurityPolicy());
+        }
+
         return $response;
+    }
+
+    /**
+     * Content Security Policy (defesa em profundidade, LGPD art. 46).
+     *
+     * Tudo só do próprio app: scripts, estilos, imagens, fontes e conexões, o
+     * que impede um script injetado de carregar código de fora ou mandar dados
+     * para fora. Formulários só para o app e para o WhatsApp (os botões
+     * "WhatsApp" redirecionam para wa.me). Nenhum site pode embutir o app.
+     *
+     * 'unsafe-inline' e 'unsafe-eval' ficam em script-src porque o Alpine.js
+     * avalia as expressões das telas e há confirmações inline (onsubmit); o
+     * build CSP do Alpine permitiria tirá-los, mas exige reescrever as telas.
+     */
+    public static function contentSecurityPolicy(): string
+    {
+        return implode('; ', [
+            "default-src 'self'",
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data: blob:",
+            "font-src 'self' data:",
+            "connect-src 'self'",
+            "form-action 'self' https://wa.me https://api.whatsapp.com",
+            "frame-ancestors 'none'",
+            "base-uri 'self'",
+            "object-src 'none'",
+        ]);
     }
 }

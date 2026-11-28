@@ -24,6 +24,13 @@ if [ "$RUN_MIGRATIONS" = "1" ]; then
     php artisan migrate --force
 fi
 
+# Troca da APP_KEY (DEPLOY.md, "Trocar a APP_KEY"): com a chave antiga em
+# APP_PREVIOUS_KEYS e REENCRYPT_DATA=1, regrava os dados criptografados com a
+# chave nova. Uma falha não impede o app de subir: o resultado sai no log.
+if [ "$REENCRYPT_DATA" = "1" ]; then
+    php artisan data:reencrypt || echo "data:reencrypt terminou com falhas; veja as linhas acima." >&2
+fi
+
 # Ambiente de demonstração: recria a conta demo a cada início do contêiner
 # (no Render Free isso inclui cada vez que o serviço acorda), além do reset
 # diário agendado. Nunca defina DEMO_MODE no serviço de produção.

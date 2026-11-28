@@ -14,6 +14,30 @@
     @enderror
 </div>
 
+{{-- LGPD, art. 14: menor de idade, com o responsável legal. --}}
+@php $isMinor = (bool) old('is_minor', $client->is_minor ?? false); @endphp
+<div x-data="{ minor: @js($isMinor) }">
+    <label class="flex items-start gap-3 min-h-11 py-1 text-[15px]">
+        <input type="hidden" name="is_minor" value="0">
+        <input type="checkbox" name="is_minor" value="1" x-model="minor" @checked($isMinor)
+               class="mt-0.5 size-4 rounded border-line-strong accent-brand">
+        <span>Cliente menor de idade</span>
+    </label>
+
+    <div x-cloak x-show="minor" class="mt-2 pl-7">
+        <label for="guardian_name" class="{{ $label }}">Responsável legal *</label>
+        <input id="guardian_name" type="text" name="guardian_name" maxlength="255"
+               value="{{ old('guardian_name', $client->guardian_name ?? '') }}" placeholder="Nome da mãe, do pai ou de quem responde pelo cliente"
+               class="{{ $field }}">
+        <p class="text-[13px] text-muted mt-1.5">
+            Use no e-mail e no celular abaixo os contatos do responsável: as confirmações e as cobranças vão para ele.
+        </p>
+        @error('guardian_name')
+            <p class="{{ $error }}">{{ $message }}</p>
+        @enderror
+    </div>
+</div>
+
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
     <div>
         <label for="email" class="{{ $label }}">E-mail</label>

@@ -186,6 +186,11 @@ class PasswordResetTest extends TestCase
 
             $this->assertStringStartsWith('https://agenda.iwori.test/reset-password/abc', $mail->actionUrl);
             $this->assertStringNotContainsString('evil.example', $mail->actionUrl);
+
+            // O e-mail vai no fragmento (#), que o navegador não envia ao servidor:
+            // não fica nos logs de acesso.
+            $this->assertStringNotContainsString('?email=', $mail->actionUrl);
+            $this->assertStringEndsWith('#email='.rawurlencode('ana@teste.com'), $mail->actionUrl);
         } finally {
             $this->app->detectEnvironment(fn () => 'testing');
         }

@@ -49,6 +49,7 @@
 <ul>
     <li>Nome, e-mail, celular, valor e ciclo de pagamento e canal de cobrança. Para o WhatsApp, a data e a forma em que o
         cliente autorizou receber cobranças por lá e, se for o caso, a data em que pediu para sair.</li>
+    <li>Se o cliente for menor de idade, essa informação e o nome do responsável legal.</li>
     <li>Agenda: data, horário, duração, valor e situação de cada sessão (realizada, falta ou cancelada).</li>
     <li>Cobranças: período, valor, situação, data do pagamento e o comprovante, se você anexar.</li>
     <li>Anotações sobre o cliente, as sessões e os pagamentos, guardadas criptografadas.</li>
@@ -172,6 +173,8 @@
 <p>
     O Iwori é feito para profissionais adultos. O profissional pode cadastrar clientes menores de idade e, nesse caso,
     é responsável por tratar os dados no melhor interesse deles e por se relacionar com os pais ou responsáveis (art. 14).
+    No cadastro, ele marca que o cliente é menor, informa o responsável legal e usa os contatos do responsável, para que
+    confirmações e cobranças cheguem a ele.
 </p>
 
 <h2>11. Mudanças nesta política</h2>

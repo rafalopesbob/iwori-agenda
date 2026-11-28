@@ -52,7 +52,9 @@ Toda transferência sai do Brasil (art. 33). A Política diz que ela se apoia na
 | Minimização | Google Agenda recebe "Sessão — Ana S.", sem nome completo, anotações ou valores, numa agenda própria ("Agenda Iwori") com a permissão mínima `calendar.app.created`: o app não enxerga as outras agendas. Conexões antigas (`calendar.events`, agenda principal) recebem aviso no perfil para reconectar |
 | Registro das operações (art. 37) e de acesso (Marco Civil, art. 15) | tabela `activity_logs` ([ActivityLogger](../app/Services/ActivityLogger.php)): entradas na conta, aceite dos termos, troca de senha e e-mail, exportações, remoção e exclusão de cliente, abertura de comprovante e pedido do cliente para sair do WhatsApp, com data, hora, IP e navegador. Fica 6 meses, inclusive após a exclusão da conta, e o profissional vê em Meu perfil → Atividade da conta. Não grava na demonstração |
 | Prova e revogação do consentimento do WhatsApp (arts. 8º e 18, IX) | o profissional informa como o cliente autorizou (`clients.whatsapp_opt_in_method`); os e-mails ao cliente levam um link assinado para ele sair sozinho (`whatsapp_opt_out_at`), e a cobrança segue por e-mail |
-| Segurança (art. 46) | criptografia das anotações, tokens e fila; HTTPS, HSTS, TLS no banco; isolamento por profissional |
+| Segurança (art. 46) | criptografia das anotações, tokens e fila; HTTPS, HSTS, TLS no banco; isolamento por profissional; CSP que só deixa carregar e enviar dados para o próprio app ([SecurityHeaders](../app/Http/Middleware/SecurityHeaders.php)); troca da `APP_KEY` sem perder dados (`php artisan data:reencrypt`, [DEPLOY.md](../DEPLOY.md) passo 4.8) |
+| Minimização nos logs | o link de "esqueci minha senha" leva o e-mail depois do `#`, que o navegador não envia ao servidor: não fica nos logs de acesso |
+| Crianças e adolescentes (art. 14) | o cliente pode ser marcado como menor de idade, com o responsável legal obrigatório (`clients.is_minor`, `clients.guardian_name`); o formulário orienta a usar os contatos do responsável |
 | Resposta a incidentes (art. 48) | [docs/INCIDENTES.md](INCIDENTES.md) |
 
 Para mudar os textos: edite as views em `resources/views/legal`, troque `version` e `updated_at` em `config/legal.php` e faça o deploy. No próximo acesso, todos aceitam a nova versão.
@@ -69,15 +71,14 @@ Para mudar os textos: edite as views em `resources/views/legal`, troque `version
 8. **Produção:** confirmar que o `UPLOADS_DISK` está em `r2`. No disco local do Render, comprovantes somem a cada reinício.
 9. **IP no Render:** em Meu perfil → Atividade da conta, conferir se "Seu IP neste acesso" é o da sua internet. Se aparecer um IP do Render ou da Cloudflare, a lista de proxies em `bootstrap/app.php` precisa de mais uma faixa.
 10. **Google Agenda:** quem conectou antes da permissão mínima (inclusive você) deve desconectar e conectar de novo em Meu perfil → Conexões.
+11. **Remetente dos e-mails:** hoje é um Gmail pessoal verificado na Brevo. Com um domínio próprio, troque o remetente e o `LEGAL_CONTACT_EMAIL` por endereços do domínio: quem recebe identifica melhor quem trata os dados, e os e-mails caem menos no spam.
 
-## 6. Pendências no código (prioridade baixa)
+## 6. Pendências no código
 
-> Resolvido: o `trustProxies('*')` confiava em qualquer IP e deixava o cliente escolher o próprio IP pelo `X-Forwarded-For`. Agora a lista confia só no `REMOTE_ADDR`, nas redes privadas e nas faixas da Cloudflare, que fica na frente do Render (testes em `ActivityLogTest`). O que sobra é conferir em produção (item 9).
+Os itens de prioridade alta, média e baixa do levantamento estão resolvidos. Sobram melhorias opcionais:
 
-- E-mail no link de redefinição de senha (vai para os logs de acesso).
-- Rotação da `APP_KEY` com `APP_PREVIOUS_KEYS`, sem perder os dados criptografados.
-- Cabeçalho CSP.
-- Responsável legal de clientes menores de idade (art. 14).
+- **CSP mais rígida:** tirar `'unsafe-inline'` e `'unsafe-eval'` do `script-src` exige o build CSP do Alpine.js e trocar as confirmações `onsubmit`/`onchange` por atributos tratados no `app.js`.
+- **Limite de upload:** o app aceita comprovantes de até 5 MB, mas o PHP da imagem Docker corta em 2 MB (`upload_max_filesize`). Não é LGPD, mas um comprovante recusado vira dado que se perde.
 
 ## 7. Como atender a um pedido de titular
 

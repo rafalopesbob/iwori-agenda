@@ -29,6 +29,9 @@ class UpdateClientRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            // Menor de idade (LGPD, art. 14): o responsável legal é obrigatório.
+            'is_minor' => ['boolean'],
+            'guardian_name' => ['nullable', 'string', 'max:255', 'required_if_accepted:is_minor'],
             'email' => ['nullable', 'string', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:20', Rule::when($this->sendsWhatsapp(), ['required', new BrazilianMobilePhone])],
             'session_value' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
@@ -64,6 +67,9 @@ class UpdateClientRequest extends FormRequest
     {
         $this->merge([
             'active' => $this->boolean('active'),
+            'is_minor' => $this->boolean('is_minor'),
+            // Sem a marcação de menor, não guarda nome de responsável.
+            'guardian_name' => $this->boolean('is_minor') ? $this->input('guardian_name') : null,
             'whatsapp_opt_in' => $this->boolean('whatsapp_opt_in'),
         ]);
     }
@@ -79,6 +85,7 @@ class UpdateClientRequest extends FormRequest
             'phone.required' => 'Informe o celular para cobrar por WhatsApp.',
             'whatsapp_opt_in.accepted' => 'Confirme que o cliente autorizou receber cobranças por WhatsApp.',
             'whatsapp_opt_in_method.required' => 'Informe como o cliente autorizou receber cobranças por WhatsApp.',
+            'guardian_name.required_if_accepted' => 'Informe o responsável legal do cliente menor de idade.',
         ];
     }
 
@@ -90,6 +97,7 @@ class UpdateClientRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'guardian_name' => 'responsável legal',
             'payment_cycle' => 'ciclo de pagamento',
             'payment_day' => 'dia de pagamento',
             'payment_interval_days' => 'intervalo em dias',
