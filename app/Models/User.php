@@ -118,6 +118,16 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Conexão antiga com o Google: permissão sobre os eventos de todas as
+     * agendas e sessões na agenda principal. Reconectar troca pela permissão
+     * mínima, só na "Agenda Iwori".
+     */
+    public function usesLegacyGoogleScope(): bool
+    {
+        return $this->hasGoogleCalendar() && $this->google_calendar_id === null;
+    }
+
+    /**
      * Para onde vão as respostas dos clientes aos e-mails enviados pelo
      * sistema: o endereço escolhido no Perfil ou, sem ele, o e-mail de acesso.
      */
@@ -151,6 +161,14 @@ class User extends Authenticatable implements MustVerifyEmail
     public function emailTemplates(): HasMany
     {
         return $this->hasMany(EmailTemplate::class);
+    }
+
+    /**
+     * Histórico de acessos e operações da conta (LGPD, art. 37).
+     */
+    public function activityLogs(): HasMany
+    {
+        return $this->hasMany(ActivityLog::class);
     }
 
     /**

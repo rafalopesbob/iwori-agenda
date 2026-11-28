@@ -90,19 +90,46 @@
                 WhatsApp com a mensagem pronta.
             </p>
         @endunless
-        <label class="flex items-start gap-3 min-h-11 py-1 text-[15px]">
-            <input type="hidden" name="whatsapp_opt_in" value="0">
-            <input type="checkbox" name="whatsapp_opt_in" value="1"
-                   @checked(old('whatsapp_opt_in', ($client->whatsapp_opt_in_at ?? null) !== null))
-                   class="mt-0.5 size-4 rounded border-line-strong accent-brand">
-            <span>
-                O cliente autorizou receber cobranças por WhatsApp
-                <span class="block text-[13px] text-muted mt-0.5">Sem essa autorização, a cobrança vai só por e-mail.</span>
-            </span>
-        </label>
-        @error('whatsapp_opt_in')
-            <p class="{{ $error }}">{{ $message }}</p>
-        @enderror
+        @if (($client->whatsapp_opt_out_at ?? null) && ! ($client->whatsapp_opt_in_at ?? null))
+            <p class="mb-2 rounded-lg bg-danger-tint px-3 py-2 text-[13px] text-danger-ink">
+                Em {{ $client->whatsapp_opt_out_at->format('d/m/Y') }}, o cliente pediu pelo link do e-mail para não receber
+                cobranças por WhatsApp. Só marque de novo se ele autorizar outra vez.
+            </p>
+        @endif
+        @php $optInChecked = (bool) old('whatsapp_opt_in', ($client->whatsapp_opt_in_at ?? null) !== null); @endphp
+        <div x-data="{ optIn: @js($optInChecked) }">
+            <label class="flex items-start gap-3 min-h-11 py-1 text-[15px]">
+                <input type="hidden" name="whatsapp_opt_in" value="0">
+                <input type="checkbox" name="whatsapp_opt_in" value="1" x-model="optIn"
+                       @checked($optInChecked)
+                       class="mt-0.5 size-4 rounded border-line-strong accent-brand">
+                <span>
+                    O cliente autorizou receber cobranças por WhatsApp
+                    <span class="block text-[13px] text-muted mt-0.5">Sem essa autorização, a cobrança vai só por e-mail.</span>
+                </span>
+            </label>
+            @error('whatsapp_opt_in')
+                <p class="{{ $error }}">{{ $message }}</p>
+            @enderror
+
+            {{-- Prova da autorização (LGPD, art. 8º, § 2º): como o cliente autorizou. --}}
+            <div x-cloak x-show="optIn" class="mt-2 pl-7">
+                <label for="whatsapp_opt_in_method" class="{{ $label }}">Como o cliente autorizou?</label>
+                <select id="whatsapp_opt_in_method" name="whatsapp_opt_in_method" class="{{ $field }}">
+                    <option value="">Escolha</option>
+                    @foreach (App\Enums\WhatsappOptInMethod::cases() as $method)
+                        <option value="{{ $method->value }}"
+                            @selected(old('whatsapp_opt_in_method', ($client->whatsapp_opt_in_method ?? null)?->value) === $method->value)>
+                            {{ $method->label() }}
+                        </option>
+                    @endforeach
+                </select>
+                <p class="text-[13px] text-muted mt-1.5">Fica registrado com a data. Se for por escrito, guarde a mensagem ou o documento.</p>
+                @error('whatsapp_opt_in_method')
+                    <p class="{{ $error }}">{{ $message }}</p>
+                @enderror
+            </div>
+        </div>
     </div>
 
     {{-- As transições abrem/fecham como uma peça se encaixando: escala a

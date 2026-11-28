@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Enums\ActivityAction;
+use App\Services\ActivityLogger;
 use App\Services\ChargeEmailTracker;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -65,8 +69,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Limite para rotas de autenticação (aplicar com middleware 'throttle:auth').
-        // O IP sozinho não basta: atrás de proxy ele vem do X-Forwarded-For e pode ser
-        // forjado. Por isso também há um limite por e-mail, que trocar de IP não contorna.
+        // O IP sozinho não basta: quem ataca pode trocar de IP (VPN, rede móvel).
+        // Por isso também há um limite por e-mail, que trocar de IP não contorna.
         RateLimiter::for('auth', function (Request $request) {
             $email = Str::lower(trim((string) $request->input('email')));
 
@@ -116,5 +120,11 @@ class AppServiceProvider extends ServiceProvider
 
         // Marca na cobrança quando o e-mail dela sai de fato (contador e situação do envio).
         Event::listen(MessageSent::class, [ChargeEmailTracker::class, 'sent']);
+
+        // Histórico de atividade (LGPD, art. 37; Marco Civil, art. 15): toda entrada
+        // na conta (senha, Google, "lembrar de mim", cadastro) e toda senha
+        // redefinida pelo link de "esqueci minha senha".
+        Event::listen(Login::class, fn (Login $event) => app(ActivityLogger::class)->log(ActivityAction::Login, $event->user));
+        Event::listen(PasswordReset::class, fn (PasswordReset $event) => app(ActivityLogger::class)->log(ActivityAction::PasswordChanged, $event->user));
     }
 }

@@ -14,12 +14,25 @@ class GoogleCalendarService
 
     protected const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 
-    protected const EVENTS_URL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+    protected const CALENDARS_URL = 'https://www.googleapis.com/calendar/v3/calendars';
 
     /**
-     * Único escopo pedido: ver e editar eventos. Não lê nem apaga agendas.
+     * Único escopo pedido, o mínimo (LGPD, art. 6º, III): criar agendas
+     * secundárias e mexer só nos eventos delas. O Iwori cria a "Agenda Iwori"
+     * e não enxerga nem altera nenhuma outra agenda do profissional.
      */
-    public const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+    public const SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
+
+    /**
+     * Escopo das conexões antigas (eventos de todas as agendas). Quem conectou
+     * com ele segue na agenda principal até desconectar e conectar de novo.
+     */
+    public const LEGACY_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+
+    /**
+     * Nome da agenda criada no Google do profissional.
+     */
+    public const CALENDAR_NAME = 'Agenda Iwori';
 
     /**
      * Credenciais do Google configuradas no ambiente?
@@ -88,11 +101,43 @@ class GoogleCalendarService
             'google_token_expires_at' => now()->addSeconds($tokens['expires_in'] ?? 3600),
         ])->save();
 
+        $this->ensureCalendar($user);
+
         return true;
     }
 
     /**
+     * Garante a "Agenda Iwori" no Google do profissional: reaproveita a de uma
+     * conexão anterior, se ainda existir, ou cria uma nova.
+     */
+    protected function ensureCalendar(User $user): void
+    {
+        if ($user->google_calendar_id) {
+            $existing = Http::withToken($this->accessToken($user))
+                ->get(self::CALENDARS_URL.'/'.rawurlencode($user->google_calendar_id));
+
+            if ($existing->successful()) {
+                return;
+            }
+        }
+
+        $calendar = Http::withToken($this->accessToken($user))
+            ->post(self::CALENDARS_URL, [
+                'summary' => self::CALENDAR_NAME,
+                'description' => 'Sessões agendadas no Iwori Agenda.',
+                'timeZone' => $this->timezone(),
+            ])
+            ->throw()
+            ->json();
+
+        $user->forceFill(['google_calendar_id' => $calendar['id']])->save();
+    }
+
+    /**
      * Revoga o acesso no Google (melhor esforço) e limpa os tokens.
+     *
+     * O ID da "Agenda Iwori" fica guardado: ela continua no Google do
+     * profissional e é reaproveitada se ele conectar de novo.
      */
     public function disconnect(User $user): void
     {
@@ -108,6 +153,15 @@ class GoogleCalendarService
     }
 
     /**
+     * Endereço dos eventos: a "Agenda Iwori" ou, nas conexões antigas (sem
+     * agenda própria), a agenda principal.
+     */
+    protected function eventsUrl(User $user): string
+    {
+        return self::CALENDARS_URL.'/'.rawurlencode($user->google_calendar_id ?? 'primary').'/events';
+    }
+
+    /**
      * Cria o evento da sessão no calendário do profissional.
      */
     public function createEvent(ClientSession $session): void
@@ -119,7 +173,7 @@ class GoogleCalendarService
         }
 
         $event = Http::withToken($this->accessToken($user))
-            ->post(self::EVENTS_URL, $this->eventPayload($session))
+            ->post($this->eventsUrl($user), $this->eventPayload($session))
             ->throw()
             ->json();
 
@@ -139,7 +193,7 @@ class GoogleCalendarService
         }
 
         $response = Http::withToken($this->accessToken($user))
-            ->patch(self::EVENTS_URL.'/'.$session->google_event_id, $this->eventPayload($session));
+            ->patch($this->eventsUrl($user).'/'.$session->google_event_id, $this->eventPayload($session));
 
         if (in_array($response->status(), [404, 410])) {
             $session->forceFill(['google_event_id' => null])->save();
@@ -178,7 +232,7 @@ class GoogleCalendarService
         }
 
         $response = Http::withToken($this->accessToken($user))
-            ->delete(self::EVENTS_URL.'/'.$eventId);
+            ->delete($this->eventsUrl($user).'/'.$eventId);
 
         // 404/410 significam que o evento já não existe no Google — ok.
         if ($response->successful() || in_array($response->status(), [404, 410])) {

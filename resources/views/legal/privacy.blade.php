@@ -42,12 +42,13 @@
     <li>Se você entrar com o Google: o identificador da sua conta Google, o nome e o e-mail.</li>
     <li>Se você conectar o Google Agenda ou o WhatsApp: as chaves de acesso a essas contas, guardadas criptografadas.</li>
     <li>O registro do seu aceite destes documentos (versão e data).</li>
-    <li>Dados técnicos de acesso (endereço IP, navegador, data e hora), para manter você conectado e proteger a conta.</li>
+    <li>Registros de acesso e das ações importantes na conta (data, hora, endereço IP e navegador), para manter você
+        conectado, proteger a conta e cumprir o Marco Civil da Internet. Você vê esse histórico em Meu perfil → Atividade da conta.</li>
 </ul>
 <h3>Dos seus clientes, cadastrados por você</h3>
 <ul>
-    <li>Nome, e-mail, celular, valor e ciclo de pagamento, canal de cobrança e a data em que o cliente autorizou receber
-        cobranças por WhatsApp.</li>
+    <li>Nome, e-mail, celular, valor e ciclo de pagamento e canal de cobrança. Para o WhatsApp, a data e a forma em que o
+        cliente autorizou receber cobranças por lá e, se for o caso, a data em que pediu para sair.</li>
     <li>Agenda: data, horário, duração, valor e situação de cada sessão (realizada, falta ou cancelada).</li>
     <li>Cobranças: período, valor, situação, data do pagamento e o comprovante, se você anexar.</li>
     <li>Anotações sobre o cliente, as sessões e os pagamentos, guardadas criptografadas.</li>
@@ -67,8 +68,8 @@
         <tbody>
             <tr><td>Criar e manter a sua conta e prestar o serviço</td><td>Execução de contrato (art. 7º, V)</td></tr>
             <tr><td>Enviar os e-mails do sistema, como confirmação de conta e redefinição de senha</td><td>Execução de contrato (art. 7º, V)</td></tr>
-            <tr><td>Segurança: limitar tentativas de login, recusar senhas vazadas, proteger contra acesso indevido</td><td>Legítimo interesse e prevenção à fraude (art. 7º, IX, e art. 11, II, g)</td></tr>
-            <tr><td>Guardar registros exigidos por lei</td><td>Cumprimento de obrigação legal (art. 7º, II)</td></tr>
+            <tr><td>Segurança: limitar tentativas de login, recusar senhas vazadas, registrar as ações importantes na conta, proteger contra acesso indevido</td><td>Legítimo interesse e prevenção à fraude (art. 7º, IX, e art. 11, II, g)</td></tr>
+            <tr><td>Guardar os registros de acesso por 6 meses (Marco Civil da Internet, art. 15) e outros registros exigidos por lei</td><td>Cumprimento de obrigação legal (art. 7º, II)</td></tr>
             <tr><td>Tratar os dados dos seus clientes: agenda, confirmações e cobranças</td><td>Definida por você, como controlador. Em geral, a execução do contrato com o cliente e, para dados de saúde, a tutela da saúde em procedimento feito por profissional de saúde (art. 11, II, f)</td></tr>
         </tbody>
     </table>
@@ -87,7 +88,7 @@
             <tr><td>TiDB Cloud (PingCAP), na Amazon Web Services</td><td>Banco de dados</td><td>Todos os dados gravados</td><td>EUA</td></tr>
             <tr><td>Cloudflare R2</td><td>Armazenamento de arquivos</td><td>Fotos de perfil e comprovantes</td><td>Rede global da Cloudflare</td></tr>
             <tr><td>Brevo</td><td>Envio de e-mails</td><td>Nome e e-mail de quem recebe e o conteúdo da mensagem, como datas e valores das sessões</td><td>França (União Europeia)</td></tr>
-            <tr><td>Google</td><td>Login com Google e Google Agenda, só se você usar</td><td>No Google Agenda: primeiro nome e inicial do sobrenome do cliente, data e horário da sessão</td><td>EUA</td></tr>
+            <tr><td>Google</td><td>Login com Google e Google Agenda, só se você usar</td><td>No Google Agenda: primeiro nome e inicial do sobrenome do cliente, data e horário da sessão, numa agenda própria (“Agenda Iwori”). O Iwori não acessa as suas outras agendas</td><td>EUA</td></tr>
             <tr><td>Meta (WhatsApp)</td><td>Envio automático de cobranças pelo seu número, só se você conectar</td><td>Celular e nome do cliente, valor e período da cobrança</td><td>EUA</td></tr>
             <tr><td>Have I Been Pwned</td><td>Conferir se uma senha nova já vazou</td><td>Só os 5 primeiros caracteres de um resumo (hash) da senha, sem nenhum dado pessoal</td><td>Global</td></tr>
         </tbody>
@@ -119,6 +120,7 @@
     <li>Cada profissional acessa apenas os próprios clientes.</li>
     <li>Fotos e comprovantes em armazenamento privado, entregues só a quem é dono deles.</li>
     <li>Mensagens na fila de envio guardadas criptografadas.</li>
+    <li>Registro dos acessos e das operações com dados pessoais, que você acompanha em Meu perfil → Atividade da conta.</li>
     <li>Senha forte obrigatória e limite de tentativas de login.</li>
 </ul>
 <p>
@@ -139,8 +141,10 @@
         @endif
         Você pode excluir definitivamente antes, a qualquer momento.</li>
     <li><strong>Conta excluída:</strong> apagamos na hora a conta, os clientes, as sessões, as cobranças, os modelos de
-        mensagem, a foto e os comprovantes. Cópias de segurança do banco de dados são substituídas no ciclo normal do
-        fornecedor.</li>
+        mensagem, a foto e os comprovantes. Ficam só os registros de acesso, pelo prazo abaixo. Cópias de segurança do
+        banco de dados são substituídas no ciclo normal do fornecedor.</li>
+    <li><strong>Registros de acesso e de atividade:</strong> 6 meses, inclusive depois da exclusão da conta, como exige o
+        Marco Civil da Internet (art. 15). Depois, são apagados automaticamente.</li>
     <li><strong>Mensagens que falharam na fila de envio:</strong> {{ $failedJobsDays }} {{ $failedJobsDays === 1 ? 'dia' : 'dias' }}.</li>
     <li><strong>Links de redefinição de senha:</strong> valem 60 minutos e são apagados todos os dias.</li>
 </ul>
@@ -156,6 +160,8 @@
         num arquivo ou exclua a conta.</li>
     <li><strong>Dados de um cliente:</strong> na ficha do cliente, use <strong>Exportar dados</strong> ou
         <strong>Excluir definitivamente</strong>.</li>
+    <li><strong>Cobranças por WhatsApp:</strong> o cliente pode parar quando quiser, pelo link que vai nos e-mails ou
+        pedindo ao profissional. As cobranças seguem por e-mail.</li>
     @if ($contact)
         <li><strong>Por e-mail:</strong> <a href="mailto:{{ $contact }}">{{ $contact }}</a>. Respondemos em até 15 dias.</li>
     @endif

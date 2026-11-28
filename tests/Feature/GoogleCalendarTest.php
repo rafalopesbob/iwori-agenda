@@ -73,6 +73,7 @@ class GoogleCalendarTest extends TestCase
                 'refresh_token' => 'novo-refresh-token',
                 'expires_in' => 3600,
             ]),
+            'www.googleapis.com/calendar/v3/calendars' => Http::response(['id' => 'agenda-iwori@group.calendar.google.com']),
         ]);
 
         $user = User::factory()->create();
@@ -211,6 +212,7 @@ class GoogleCalendarTest extends TestCase
                 'expires_in' => 3600,
                 'scope' => GoogleCalendarService::SCOPE,
             ]),
+            'www.googleapis.com/calendar/v3/calendars' => Http::response(['id' => 'agenda-iwori@group.calendar.google.com']),
         ]);
 
         $user = User::factory()->create();
@@ -396,5 +398,99 @@ class GoogleCalendarTest extends TestCase
 
         $this->assertFalse($user->fresh()->hasGoogleCalendar());
         Http::assertSent(fn ($request) => str_contains($request->url(), 'oauth2.googleapis.com/revoke'));
+    }
+
+    // ── Permissão mínima: agenda própria "Agenda Iwori" (LGPD) ─────────
+
+    public function test_conectar_pede_so_a_permissao_da_agenda_propria(): void
+    {
+        $this->withGoogleConfigured();
+
+        $location = $this->actingAs(User::factory()->create())->get('/google/connect')->headers->get('Location');
+
+        $this->assertStringContainsString(urlencode('https://www.googleapis.com/auth/calendar.app.created'), $location);
+        $this->assertStringNotContainsString(urlencode(GoogleCalendarService::LEGACY_SCOPE), $location);
+    }
+
+    public function test_conectar_cria_a_agenda_iwori_e_guarda_o_id(): void
+    {
+        $this->withGoogleConfigured();
+        Queue::fake();
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'novo-access-token',
+                'refresh_token' => 'novo-refresh-token',
+                'expires_in' => 3600,
+                'scope' => GoogleCalendarService::SCOPE,
+            ]),
+            'www.googleapis.com/calendar/v3/calendars' => Http::response(['id' => 'agenda-iwori@group.calendar.google.com']),
+        ]);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->withSession(['google_oauth_state' => 'state-valido'])
+            ->get('/google/callback?code=codigo-abc&state=state-valido')
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertSame('agenda-iwori@group.calendar.google.com', $user->fresh()->google_calendar_id);
+        $this->assertFalse($user->fresh()->usesLegacyGoogleScope());
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'https://www.googleapis.com/calendar/v3/calendars'
+            && $request['summary'] === 'Agenda Iwori');
+    }
+
+    public function test_reconectar_reaproveita_a_agenda_iwori_existente(): void
+    {
+        $this->withGoogleConfigured();
+        Queue::fake();
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response([
+                'access_token' => 'novo-access-token',
+                'refresh_token' => 'novo-refresh-token',
+                'expires_in' => 3600,
+                'scope' => GoogleCalendarService::SCOPE,
+            ]),
+            'www.googleapis.com/calendar/v3/calendars/*' => Http::response(['id' => 'agenda-antiga']),
+        ]);
+        $user = User::factory()->create();
+        $user->forceFill(['google_calendar_id' => 'agenda-antiga'])->save();
+
+        $this->actingAs($user)
+            ->withSession(['google_oauth_state' => 'state-valido'])
+            ->get('/google/callback?code=codigo-abc&state=state-valido');
+
+        $this->assertSame('agenda-antiga', $user->fresh()->google_calendar_id);
+        Http::assertNotSent(fn ($request) => $request->method() === 'POST' && str_ends_with($request->url(), '/calendars'));
+    }
+
+    public function test_eventos_vao_para_a_agenda_iwori(): void
+    {
+        $this->withGoogleConfigured();
+        Http::fake(['www.googleapis.com/calendar/v3/calendars/*' => Http::response(['id' => 'evt-1'])]);
+
+        $user = User::factory()->create();
+        $this->connectGoogle($user);
+        $user->forceFill(['google_calendar_id' => 'agenda-iwori@group.calendar.google.com'])->save();
+        $session = ClientSession::factory()->for(Client::factory()->for($user)->create())->create();
+
+        app(GoogleCalendarService::class)->createEvent($session);
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://www.googleapis.com/calendar/v3/calendars/'
+            .rawurlencode('agenda-iwori@group.calendar.google.com').'/events');
+    }
+
+    public function test_perfil_avisa_quem_conectou_com_a_permissao_antiga(): void
+    {
+        $this->withGoogleConfigured();
+        $user = User::factory()->create();
+        $this->connectGoogle($user);
+
+        $this->actingAs($user)->get(route('profile.edit'))->assertOk()
+            ->assertSee('permissão antiga');
+
+        $user->forceFill(['google_calendar_id' => 'agenda-iwori'])->save();
+        $this->actingAs($user)->get(route('profile.edit'))->assertOk()
+            ->assertDontSee('permissão antiga')
+            ->assertSee('Agenda Iwori');
     }
 }

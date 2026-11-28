@@ -19,6 +19,7 @@ use App\Http\Controllers\LegalController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\WhatsAppConnectionController;
 use App\Http\Controllers\WhatsAppMessageController;
+use App\Http\Controllers\WhatsappOptOutController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -28,6 +29,13 @@ Route::get('/', function () {
 // Termos de Uso e Política de Privacidade: públicos, com ou sem login.
 Route::get('/termos', [LegalController::class, 'terms'])->name('legal.terms');
 Route::get('/privacidade', [LegalController::class, 'privacy'])->name('legal.privacy');
+
+// O cliente para de receber cobranças por WhatsApp pelo link assinado dos e-mails
+// (LGPD, art. 18, IX). Sem login; vale também para cliente já removido.
+Route::middleware(['signed', 'throttle:20,1'])->group(function () {
+    Route::get('/whatsapp/sair/{client}', [WhatsappOptOutController::class, 'show'])->name('whatsapp.optout')->withTrashed();
+    Route::post('/whatsapp/sair/{client}', [WhatsappOptOutController::class, 'store'])->name('whatsapp.optout.store')->withTrashed();
+});
 
 Route::middleware('guest')->group(function () {
     // No ambiente de demonstração ninguém cria conta: todos usam a conta demo.

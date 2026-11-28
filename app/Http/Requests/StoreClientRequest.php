@@ -4,7 +4,10 @@ namespace App\Http\Requests;
 
 use App\Enums\BillingChannel;
 use App\Enums\PaymentCycle;
+use App\Enums\WhatsappOptInMethod;
+use App\Models\Client;
 use App\Rules\BrazilianMobilePhone;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,13 +18,13 @@ class StoreClientRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()->can('create', \App\Models\Client::class);
+        return $this->user()->can('create', Client::class);
     }
 
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
@@ -37,6 +40,8 @@ class StoreClientRequest extends FormRequest
             'payment_interval_days' => ['nullable', 'required_if:payment_cycle,interval', 'integer', 'min:1', 'max:365'],
             'billing_channel' => ['required', Rule::enum(BillingChannel::class)],
             'whatsapp_opt_in' => ['boolean', Rule::when($this->sendsWhatsapp(), ['accepted'])],
+            // Prova da autorização: como o cliente autorizou (LGPD, art. 8º, § 2º).
+            'whatsapp_opt_in_method' => ['nullable', Rule::enum(WhatsappOptInMethod::class), Rule::requiredIf(fn () => $this->boolean('whatsapp_opt_in'))],
         ];
     }
 
@@ -69,6 +74,7 @@ class StoreClientRequest extends FormRequest
         return [
             'phone.required' => 'Informe o celular para cobrar por WhatsApp.',
             'whatsapp_opt_in.accepted' => 'Confirme que o cliente autorizou receber cobranças por WhatsApp.',
+            'whatsapp_opt_in_method.required' => 'Informe como o cliente autorizou receber cobranças por WhatsApp.',
         ];
     }
 

@@ -43,7 +43,7 @@ class GoogleCalendarController extends Controller
 
         if (! $calendar->connect($request->user(), $request->query('code'))) {
             return redirect()->route('help.google-calendar')
-                ->with('status', 'Faltou a permissão da agenda. Conecte de novo e deixe marcada a opção de ver e editar os eventos.');
+                ->with('status', 'Faltou a permissão da agenda. Conecte de novo e deixe marcada a opção de criar agendas e gerenciar os eventos delas.');
         }
 
         SyncUpcomingSessionsToGoogleCalendar::dispatch($request->user());
@@ -80,7 +80,7 @@ class GoogleCalendarController extends Controller
             ];
         }
 
-        $steps[] = ['title' => 'Autorize o acesso aos eventos', 'text' => 'Na tela de permissões, deixe marcada a opção de ver e editar os eventos das suas agendas e clique em Continuar. Sem ela, a conexão não é concluída.'];
+        $steps[] = ['title' => 'Autorize a Agenda Iwori', 'text' => 'Na tela de permissões, deixe marcada a opção de criar agendas secundárias e gerenciar os eventos delas. O Iwori cria a agenda "Agenda Iwori" e só mexe nela: não vê nem altera as suas outras agendas e clique em Continuar. Sem ela, a conexão não é concluída.'];
         $steps[] = ['title' => 'Pronto', 'text' => 'Você volta ao Painel com a mensagem "Google Agenda conectado" e o ponto do quadro fica verde. Em poucos minutos, as próximas sessões aparecem no Google.'];
 
         $timezone = $calendar->timezone() === 'America/Sao_Paulo' ? 'de Brasília' : $calendar->timezone();
@@ -88,8 +88,8 @@ class GoogleCalendarController extends Controller
         $troubleshooting = [
             'Não encontro o quadro Google Agenda' => 'A integração ainda não foi ativada no servidor. Fale com o administrador do sistema.',
             'Apareceu "Conexão com o Google Agenda cancelada"' => 'A tela do Google foi fechada ou o acesso foi negado. Clique em Conectar e tente de novo.',
-            'Apareceu "Faltou a permissão da agenda"' => 'Na tela do Google, a opção de ver e editar os eventos ficou desmarcada. Conecte de novo e deixe-a marcada.',
-            'As sessões não aparecem no Google' => 'Confira se o Google Agenda está aberto na mesma conta que você conectou e se a agenda principal está visível. Depois de conectar, o envio leva alguns minutos.',
+            'Apareceu "Faltou a permissão da agenda"' => 'Na tela do Google, a opção de criar agendas e gerenciar os eventos delas ficou desmarcada. Conecte de novo e deixe-a marcada.',
+            'As sessões não aparecem no Google' => 'Confira se o Google Agenda está aberto na mesma conta que você conectou e se a agenda "Agenda Iwori" está marcada em Minhas agendas. Depois de conectar, o envio leva alguns minutos.',
             'O horário aparece diferente' => "O Iwori envia os horários no fuso {$timezone}. No Google Agenda, veja em Configurações → Geral → Fuso horário se a sua agenda está no mesmo fuso.",
         ];
 

@@ -14,7 +14,7 @@ return [
     |
     */
 
-    'version' => '2026-11-27',
+    'version' => '2026-11-27.2',
 
     'updated_at' => '27/11/2026',
 
@@ -52,11 +52,16 @@ return [
     | failed_jobs_hours: por quanto tempo as mensagens que falharam na fila
     | ficam guardadas para diagnóstico.
     |
+    | activity_log_months: histórico de acessos e operações (ActivityLog). Os
+    | 6 meses são o prazo de guarda dos registros de acesso do Marco Civil da
+    | Internet (art. 15); não diminua sem falar com o jurídico.
+    |
     */
 
     'retention' => [
         'removed_clients_days' => (int) env('LGPD_REMOVED_CLIENT_RETENTION_DAYS', 1825),
         'failed_jobs_hours' => (int) env('LGPD_FAILED_JOBS_RETENTION_HOURS', 168),
+        'activity_log_months' => 6,
     ],
 
 ];

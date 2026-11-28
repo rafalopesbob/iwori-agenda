@@ -49,8 +49,11 @@ Toda transferência sai do Brasil (art. 33). A Política diz que ela se apoia na
 | Acesso e portabilidade (art. 18, II e V) | Meu perfil → Seus dados → Exportar (JSON); ficha do cliente → Exportar dados ([PersonalDataExporter](../app/Services/PersonalDataExporter.php)) |
 | Eliminação (art. 18, VI) | Excluir minha conta; Excluir definitivamente o cliente, também na lista em Situação → Removidos ([PersonalDataEraser](../app/Services/PersonalDataEraser.php)) |
 | Retenção (art. 16) | `model:prune` apaga clientes removidos há mais de `LGPD_REMOVED_CLIENT_RETENTION_DAYS` (padrão 5 anos); `queue:prune-failed` e `auth:clear-resets` diários ([bootstrap/app.php](../bootstrap/app.php)) |
-| Minimização | Google Agenda recebe "Sessão — Ana S.", sem nome completo, anotações ou valores |
+| Minimização | Google Agenda recebe "Sessão — Ana S.", sem nome completo, anotações ou valores, numa agenda própria ("Agenda Iwori") com a permissão mínima `calendar.app.created`: o app não enxerga as outras agendas. Conexões antigas (`calendar.events`, agenda principal) recebem aviso no perfil para reconectar |
+| Registro das operações (art. 37) e de acesso (Marco Civil, art. 15) | tabela `activity_logs` ([ActivityLogger](../app/Services/ActivityLogger.php)): entradas na conta, aceite dos termos, troca de senha e e-mail, exportações, remoção e exclusão de cliente, abertura de comprovante e pedido do cliente para sair do WhatsApp, com data, hora, IP e navegador. Fica 6 meses, inclusive após a exclusão da conta, e o profissional vê em Meu perfil → Atividade da conta. Não grava na demonstração |
+| Prova e revogação do consentimento do WhatsApp (arts. 8º e 18, IX) | o profissional informa como o cliente autorizou (`clients.whatsapp_opt_in_method`); os e-mails ao cliente levam um link assinado para ele sair sozinho (`whatsapp_opt_out_at`), e a cobrança segue por e-mail |
 | Segurança (art. 46) | criptografia das anotações, tokens e fila; HTTPS, HSTS, TLS no banco; isolamento por profissional |
+| Resposta a incidentes (art. 48) | [docs/INCIDENTES.md](INCIDENTES.md) |
 
 Para mudar os textos: edite as views em `resources/views/legal`, troque `version` e `updated_at` em `config/legal.php` e faça o deploy. No próximo acesso, todos aceitam a nova versão.
 
@@ -60,18 +63,17 @@ Para mudar os textos: edite as views em `resources/views/legal`, troque `version
 2. **Revisão jurídica** dos Termos e da Política, com o CNPJ e o endereço em `LEGAL_CONTROLLER_*`.
 3. **Canal do titular:** definir `LEGAL_CONTACT_EMAIL` no Render (de preferência um e-mail do domínio próprio) e decidir se indica um encarregado. A Resolução CD/ANPD nº 2/2022 dispensa o agente de pequeno porte, mas não em tratamento de alto risco, e dados de saúde pesam nessa avaliação.
 4. **RIPD** (art. 38), recomendado pelo volume de dados de saúde. Este arquivo é o ponto de partida.
-5. **Plano de incidentes:** quem avalia, como avisa os profissionais e a ANPD em até 3 dias úteis (Resolução CD/ANPD nº 15/2024).
-6. **Registros de acesso (Marco Civil da Internet, art. 15):** quando o app for operado por empresa, guardar IP, data e hora dos acessos por 6 meses. Hoje eles só existem na sessão e nos logs do Render.
+5. **Plano de incidentes:** o roteiro está em [INCIDENTES.md](INCIDENTES.md); falta definir quem é o responsável e onde ficam os registros (fora do repositório, por 5 anos).
+6. **Usuário do banco sem `root`:** criar o usuário `iwori_app` no TiDB Cloud e trocar `DB_USERNAME`/`DB_PASSWORD` no Render ([DEPLOY.md](../DEPLOY.md), passo 4.2.1).
 7. **Backups do TiDB Cloud:** confirmar por quanto tempo ficam e citar o prazo na Política.
 8. **Produção:** confirmar que o `UPLOADS_DISK` está em `r2`. No disco local do Render, comprovantes somem a cada reinício.
+9. **IP no Render:** em Meu perfil → Atividade da conta, conferir se "Seu IP neste acesso" é o da sua internet. Se aparecer um IP do Render ou da Cloudflare, a lista de proxies em `bootstrap/app.php` precisa de mais uma faixa.
+10. **Google Agenda:** quem conectou antes da permissão mínima (inclusive você) deve desconectar e conectar de novo em Meu perfil → Conexões.
 
-## 6. Pendências no código (prioridade média e baixa)
+## 6. Pendências no código (prioridade baixa)
 
-- Usuário do banco só com acesso aos dados, no lugar do `root` da instância.
-- `trustProxies('*')` deixa o IP ser forjado, o que afeta os logs e o limite de tentativas.
-- Escopo do Google Agenda: `calendar.events` vale para todas as agendas; dá para restringir.
-- Autorização do WhatsApp: guardar como o cliente autorizou e permitir que ele revogue.
-- Registro de operações (art. 37): quem acessou, exportou ou excluiu dados de cliente.
+> Resolvido: o `trustProxies('*')` confiava em qualquer IP e deixava o cliente escolher o próprio IP pelo `X-Forwarded-For`. Agora a lista confia só no `REMOTE_ADDR`, nas redes privadas e nas faixas da Cloudflare, que fica na frente do Render (testes em `ActivityLogTest`). O que sobra é conferir em produção (item 9).
+
 - E-mail no link de redefinição de senha (vai para os logs de acesso).
 - Rotação da `APP_KEY` com `APP_PREVIOUS_KEYS`, sem perder os dados criptografados.
 - Cabeçalho CSP.

@@ -39,6 +39,11 @@ class ClientChargeMail extends Mailable implements ShouldBeEncrypted, ShouldQueu
     public string $renderedBody;
 
     /**
+     * Link para o cliente parar as cobranças por WhatsApp (null se não recebe).
+     */
+    public ?string $whatsappOptOutUrl;
+
+    /**
      * Create a new message instance.
      *
      * Assunto e corpo são renderizados aqui (momento do dispatch) a partir
@@ -66,6 +71,7 @@ class ClientChargeMail extends Mailable implements ShouldBeEncrypted, ShouldQueu
 
         $this->renderedSubject = $rendered['subject'];
         $this->renderedBody = $rendered['body'];
+        $this->whatsappOptOutUrl = $client->whatsappOptOutUrl();
     }
 
     /**
@@ -94,6 +100,7 @@ class ClientChargeMail extends Mailable implements ShouldBeEncrypted, ShouldQueu
             markdown: 'emails.client-charge',
             with: [
                 'professionalName' => $this->client->user->name,
+                'whatsappOptOutUrl' => $this->whatsappOptOutUrl,
             ],
         );
     }

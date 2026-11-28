@@ -18,7 +18,12 @@
         'Ciclo de pagamento' => $cycle,
         'Canal de cobrança' => $client->billing_channel->label(),
         'Última cobrança' => $client->last_charged_at?->format('d/m/Y') ?? 'Nunca cobrado',
-        'Cobrança por WhatsApp' => $client->whatsapp_opt_in_at ? 'Autorizada em '.$client->whatsapp_opt_in_at->format('d/m/Y') : 'Não autorizada',
+        'Cobrança por WhatsApp' => match (true) {
+            $client->whatsapp_opt_in_at !== null => 'Autorizada em '.$client->whatsapp_opt_in_at->format('d/m/Y')
+                .($client->whatsapp_opt_in_method ? ' ('.mb_strtolower($client->whatsapp_opt_in_method->label()).')' : ''),
+            $client->whatsapp_opt_out_at !== null => 'O cliente pediu para sair em '.$client->whatsapp_opt_out_at->format('d/m/Y'),
+            default => 'Não autorizada',
+        },
     ];
 @endphp
 

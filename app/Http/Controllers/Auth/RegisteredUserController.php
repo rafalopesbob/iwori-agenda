@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\ActivityAction;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use App\Services\GoogleLoginService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -46,6 +48,7 @@ class RegisteredUserController extends Controller
         // cabe a quem trata os dados provar o aceite).
         $user = User::make(Arr::only($validated, ['name', 'email', 'password']))->acceptTerms();
         $user->save();
+        app(ActivityLogger::class)->log(ActivityAction::TermsAccepted, $user);
 
         // Dispara o e-mail de confirmação (listener padrão do Laravel para MustVerifyEmail).
         event(new Registered($user));

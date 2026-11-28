@@ -35,7 +35,7 @@ Render, TiDB Cloud e Brevo não pedem cartão de crédito no cadastro. O Cloudfl
 |---|---|
 | `render.yaml` | **Novo.** Blueprint do Render: serviço Docker no plano Free, health check e todas as variáveis de ambiente. |
 | `docker/entrypoint.sh` | Apache passa a escutar na porta `$PORT` da plataforma. Copia o certificado CA do MySQL para um caminho legível pelo Apache. Cria o link `public/storage`. Com `RUN_WORKERS=1`, sobe fila e agendador no mesmo contêiner. |
-| `bootstrap/app.php` | `trustProxies(at: '*')`: atrás do load balancer, o Laravel detecta HTTPS (ativa o HSTS) e lê o IP do cliente do `X-Forwarded-For`. Com `'*'` esse IP pode ser forjado pelo próprio cliente, então o throttle de login limita também por e-mail (ver `AppServiceProvider`). |
+| `bootstrap/app.php` | `trustProxies(at: '*')`: atrás do load balancer, o Laravel detecta HTTPS (ativa o HSTS) e lê o IP do cliente do `X-Forwarded-For`. No Render a cadeia é cliente → Cloudflare → load balancer → app, então a lista confia só em quem conecta direto no app (`REMOTE_ADDR`), nas redes privadas e nas faixas da Cloudflare: um `X-Forwarded-For` forjado pelo cliente é ignorado. **Não use `'*'`**: nesta versão do Laravel ele confia em qualquer IP e deixa o cliente escolher o próprio IP. Se a Cloudflare publicar faixas novas em <https://www.cloudflare.com/ips/>, atualize a lista. Em Meu perfil → Atividade da conta aparece o IP que o app enxergou: se for o da sua internet, a configuração está certa. |
 | `.gitignore` | Ignora qualquer `.env.*` (menos os `.example`) e certificados `*.pem`. |
 | `.dockerignore` | Exclui da imagem `*.pem` (o Render copia secret files para o contexto do build), o link local `public/storage` (quebrava o `docker build`), `render.yaml` e `DEPLOY.md`. |
 | `.env.example` | Documenta a variável `MYSQL_ATTR_SSL_CA` para banco remoto com TLS. |
@@ -120,6 +120,19 @@ São duas instâncias grátis: uma para a produção e outra para a demo. Assim 
 5. Em cada instância, clique em **Connect** (*Public Endpoint*) e anote **Host** e **User**. Depois clique em **Generate Password** e guarde a senha num gerenciador de senhas: ela aparece uma única vez. A porta é sempre `4000`, e o TLS já está configurado no `render.yaml`.
 
 Se escolher outra região no TiDB Cloud, troque `region: virginia` no `render.yaml` pela região do Render mais próxima (`oregon`, `ohio`, `virginia`, `frankfurt` ou `singapore`) **antes** de criar os serviços no Render.
+
+#### 4.2.1 Usuário do banco só para o app (recomendado)
+
+O usuário que o **Connect** mostra (`<prefixo>.root`) é o administrador da instância inteira. Se a senha dele vazar, quem a tiver controla tudo. O app precisa só do próprio banco. Em cada instância, no **SQL Editor**, troque `<prefixo>` pelo prefixo da instância (a parte antes do ponto no usuário do **Connect**) e defina uma senha forte, gerada num gerenciador de senhas:
+
+```sql
+CREATE USER '<prefixo>.iwori_app' IDENTIFIED BY '<senha forte>';
+-- Dados e as migrations (o contêiner roda php artisan migrate a cada deploy).
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
+    ON iwori_agenda.* TO '<prefixo>.iwori_app';
+```
+
+Na demo, use `iwori_demo.*` no lugar de `iwori_agenda.*`. Depois, troque no Render o `DB_USERNAME` e o `DB_PASSWORD` do serviço pelos do usuário novo e confira nos logs se o app subiu. Guarde a senha do `root` fora do Render: ela só serve para manutenção.
 
 ### 4.3 Configurar o e-mail na Brevo
 
@@ -260,7 +273,9 @@ Para rodar os testes num TiDB local, igual ao da nuvem: `docker run -d -p 127.0.
 - [x] Nenhum segredo está rastreado nem no histórico do git (só os `.env*.example`, sem valores reais).
 - [x] `APP_DEBUG=false` e `APP_ENV=production`: URLs forçadas em HTTPS e senhas checadas contra vazamentos (`uncompromised`).
 - [x] Cookies de sessão `Secure`, `HttpOnly`, `SameSite=lax` e sessão criptografada.
-- [x] Proxies confiáveis configurados (HSTS ativo) e throttle de login por IP **e** por e-mail, que segura força bruta mesmo com IP forjado.
+- [x] Proxies confiáveis configurados (HSTS ativo) e throttle de login por IP **e** por e-mail, que segura força bruta mesmo de quem troca de IP.
+- [ ] Usuário do banco só com acesso ao banco do app, no lugar do `root` da instância (passo 4.2.1).
+- [ ] Conferir em Meu perfil → Atividade da conta se o IP mostrado é o da sua internet (confirma a lista de proxies no Render).
 - [x] Confirmação de e-mail obrigatória antes de qualquer envio a clientes (cobranças, confirmação de sessão, cobrança diária). O link sai pela fila: exige SMTP configurado, worker ativo (`RUN_WORKERS`) e `APP_URL` correto. Contas criadas antes desta mudança foram marcadas como confirmadas pela migration `mark_existing_users_as_verified`.
 - [x] Conexão com o banco por TLS, validando o certificado do TiDB Cloud com as CAs públicas do sistema.
 - [ ] `DEMO_MODE` definido **só** no serviço `iwori-agenda-demo`, que usa uma instância própria do TiDB Cloud (seção 8).

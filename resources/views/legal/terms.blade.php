@@ -44,8 +44,9 @@
     <li>Ter base legal para tratar os dados dos seus clientes e informá-los sobre esse tratamento, inclusive sobre o uso do Iwori.</li>
     <li>Cadastrar só o necessário, com cuidado redobrado com dados de saúde. O Iwori não substitui o prontuário nem cumpre
         sozinho as regras de registro do seu conselho profissional.</li>
-    <li>Só marcar que o cliente autorizou receber cobranças por WhatsApp quando ele de fato tiver autorizado, e desmarcar
-        quando ele pedir.</li>
+    <li>Só marcar que o cliente autorizou receber cobranças por WhatsApp quando ele de fato tiver autorizado, informar
+        como ele autorizou e guardar a prova, e desmarcar quando ele pedir. O cliente também pode sair sozinho, pelo link
+        que vai nos e-mails.</li>
     <li>Atender aos pedidos dos seus clientes sobre os dados deles, com a ajuda das ferramentas do app.</li>
     <li>No caso de clientes menores de idade, tratar os dados no melhor interesse deles, com os pais ou responsáveis.</li>
 </ul>

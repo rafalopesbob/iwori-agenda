@@ -168,8 +168,22 @@
                 <h3 class="font-semibold text-ink">Google Agenda</h3>
                 @if (! $googleConfigured)
                     <p class="text-sm text-muted mt-1">A integração com o Google Agenda ainda não está disponível.</p>
+                @elseif ($user->usesLegacyGoogleScope())
+                    <p class="text-sm text-muted mt-1">Conectado. Suas sessões aparecem na agenda principal do seu Google.</p>
+                    <p class="mt-2 rounded-lg bg-warn-tint px-3 py-2 text-[13px] text-warn-ink">
+                        Esta conexão usa a permissão antiga, que alcança os eventos de todas as suas agendas. Desconecte e conecte
+                        de novo: o Iwori passa a usar só uma agenda própria, a “Agenda Iwori”. Os eventos já criados na agenda
+                        principal ficam lá, e você pode apagá-los.
+                    </p>
+                    <div class="mt-2 flex flex-wrap items-center gap-x-4">
+                        <form method="POST" action="{{ route('google.disconnect') }}">
+                            @csrf
+                            <button type="submit" class="inline-flex items-center min-h-11 text-sm font-medium text-danger-ink hover:underline">Desconectar</button>
+                        </form>
+                        <a href="{{ route('help.google-calendar') }}" class="inline-flex items-center min-h-11 text-sm font-medium text-muted hover:text-ink hover:underline">Como funciona</a>
+                    </div>
                 @elseif ($user->hasGoogleCalendar())
-                    <p class="text-sm text-muted mt-1">Conectado. Suas sessões aparecem no seu Google Agenda.</p>
+                    <p class="text-sm text-muted mt-1">Conectado. Suas sessões aparecem na agenda “Agenda Iwori” do seu Google, e o Iwori não mexe nas outras.</p>
                     <div class="mt-2 flex flex-wrap items-center gap-x-4">
                         <form method="POST" action="{{ route('google.disconnect') }}">
                             @csrf
@@ -232,6 +246,31 @@
                 </button>
             </div>
         </form>
+    </div>
+
+    {{-- Histórico de acessos e operações (LGPD, art. 37; Marco Civil, art. 15) --}}
+    <div id="atividade" class="bg-white rounded-2xl border border-line p-6 sm:p-8 scroll-mt-6">
+        <h2 class="text-lg font-semibold tracking-tight text-ink">Atividade da conta</h2>
+        <p class="text-sm text-muted mt-1">
+            Entradas na conta e ações com dados pessoais dos últimos 6 meses. Se aparecer algo que você não fez,
+            troque a senha e fale conosco.
+        </p>
+        <p class="text-[13px] text-muted mt-2">Seu IP neste acesso: <span class="font-medium text-ink tabular-nums">{{ $currentIp ?? '—' }}</span></p>
+
+        @if ($activities->isEmpty())
+            <p class="mt-5 text-sm text-muted">Nada registrado ainda.</p>
+        @else
+            <ul class="mt-5 divide-y divide-line border-y border-line">
+                @foreach ($activities as $activity)
+                    <li class="py-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                        <span class="text-[15px] text-ink">{{ $activity->action->label() }}</span>
+                        <span class="text-[13px] text-muted tabular-nums">
+                            {{ $activity->localTime()->format('d/m/Y H:i') }} · {{ $activity->deviceLabel() }} · IP {{ $activity->ip_address ?? '—' }}
+                        </span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
     </div>
 
     {{-- LGPD: portabilidade e exclusão da conta --}}

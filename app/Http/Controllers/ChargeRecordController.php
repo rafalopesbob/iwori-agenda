@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ActivityAction;
 use App\Enums\ChargeStatus;
 use App\Http\Requests\ConfirmChargePaymentRequest;
 use App\Models\Charge;
+use App\Services\ActivityLogger;
 use App\Services\BillingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -136,6 +138,9 @@ class ChargeRecordController extends Controller
         $disk = Storage::disk(config('filesystems.uploads'));
 
         abort_unless($charge->receipt_path !== null && $disk->exists($charge->receipt_path), 404);
+
+        // Comprovantes podem ter dados bancários do pagador: cada abertura fica no histórico.
+        app(ActivityLogger::class)->log(ActivityAction::ReceiptViewed, $charge->user, $charge);
 
         return $disk->response($charge->receipt_path, null, [
             'Cache-Control' => 'private, no-store',

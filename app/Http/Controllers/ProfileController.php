@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ActivityAction;
 use App\Http\Requests\DeleteAccountRequest;
 use App\Http\Requests\UpdatePasswordRequest;
 use App\Http\Requests\UpdateProfilePhotoRequest;
 use App\Http\Requests\UpdateProfileRequest;
+use App\Services\ActivityLogger;
 use App\Services\GoogleCalendarService;
 use App\Services\PersonalDataEraser;
 use App\Services\PersonalDataExporter;
@@ -27,6 +29,9 @@ class ProfileController extends Controller
     {
         return view('profile.edit', [
             'user' => $request->user(),
+            // Histórico de atividade (últimos registros) e o IP deste acesso, como o app o enxerga.
+            'activities' => $request->user()->activityLogs()->latest('created_at')->latest('id')->limit(15)->get(),
+            'currentIp' => $request->ip(),
             'googleConfigured' => $calendar->isConfigured(),
             'whatsappAutomatic' => $whatsapp->isConfiguredFor($request->user()),
         ]);
@@ -70,6 +75,7 @@ class ProfileController extends Controller
 
         // O novo endereço precisa ser confirmado antes de voltar a liberar os envios.
         if ($emailChanged) {
+            app(ActivityLogger::class)->log(ActivityAction::EmailChanged, $user);
             $user->sendEmailVerificationNotification();
 
             return redirect()->route('profile.edit')
@@ -94,6 +100,7 @@ class ProfileController extends Controller
         $user->update([
             'password' => $request->validated('password'),
         ]);
+        app(ActivityLogger::class)->log(ActivityAction::PasswordChanged, $user);
 
         // Novo ID de sessão; as demais sessões da conta caem pelo middleware auth.session.
         $request->session()->regenerate();
@@ -141,8 +148,10 @@ class ProfileController extends Controller
     /**
      * Baixa uma cópia de todos os dados da conta em JSON (LGPD, art. 18, II e V).
      */
-    public function export(Request $request, PersonalDataExporter $exporter): JsonResponse
+    public function export(Request $request, PersonalDataExporter $exporter, ActivityLogger $activity): JsonResponse
     {
+        $activity->log(ActivityAction::AccountExported, $request->user());
+
         return response()->json(
             $exporter->forUser($request->user()),
             200,
@@ -157,9 +166,12 @@ class ProfileController extends Controller
     /**
      * Exclui a conta e todos os dados dela (LGPD, art. 18, VI).
      */
-    public function destroy(DeleteAccountRequest $request, PersonalDataEraser $eraser): RedirectResponse
+    public function destroy(DeleteAccountRequest $request, PersonalDataEraser $eraser, ActivityLogger $activity): RedirectResponse
     {
         $user = $request->user();
+
+        // Fica no histórico pelo prazo legal, mesmo sem a conta (ver ActivityLog).
+        $activity->log(ActivityAction::AccountDeleted, $user);
 
         Auth::guard('web')->logout();
 

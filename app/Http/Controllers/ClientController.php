@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ActivityAction;
 use App\Enums\BillingChannel;
 use App\Enums\SessionStatus;
+use App\Enums\WhatsappOptInMethod;
 use App\Http\Requests\StoreClientRequest;
 use App\Http\Requests\UpdateClientRequest;
 use App\Models\Client;
+use App\Services\ActivityLogger;
 use App\Services\ClientHistoryService;
 use App\Services\PersonalDataEraser;
 use App\Services\PersonalDataExporter;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -83,8 +87,8 @@ class ClientController extends Controller
     public function store(StoreClientRequest $request): RedirectResponse
     {
         $request->user()->clients()
-            ->make($request->safe()->except('whatsapp_opt_in'))
-            ->setWhatsappOptIn($request->boolean('whatsapp_opt_in'))
+            ->make($request->safe()->except(['whatsapp_opt_in', 'whatsapp_opt_in_method']))
+            ->setWhatsappOptIn($request->boolean('whatsapp_opt_in'), $this->optInMethod($request))
             ->save();
 
         return redirect()->route('clients.index')
@@ -141,8 +145,8 @@ class ClientController extends Controller
      */
     public function update(UpdateClientRequest $request, Client $client): RedirectResponse
     {
-        $client->fill($request->safe()->except('whatsapp_opt_in'))
-            ->setWhatsappOptIn($request->boolean('whatsapp_opt_in'))
+        $client->fill($request->safe()->except(['whatsapp_opt_in', 'whatsapp_opt_in_method']))
+            ->setWhatsappOptIn($request->boolean('whatsapp_opt_in'), $this->optInMethod($request))
             ->save();
 
         return redirect()->route('clients.index')
@@ -157,6 +161,7 @@ class ClientController extends Controller
         $this->authorize('delete', $client);
 
         $client->delete();
+        app(ActivityLogger::class)->log(ActivityAction::ClientRemoved, $client->user, $client);
 
         return redirect()->route('clients.index')
             ->with('status', 'Cliente removido com sucesso.');
@@ -167,9 +172,11 @@ class ClientController extends Controller
      * portabilidade do próprio cliente (LGPD, art. 18, II e V). Vale também
      * para clientes removidos.
      */
-    public function export(Client $client, PersonalDataExporter $exporter): JsonResponse
+    public function export(Client $client, PersonalDataExporter $exporter, ActivityLogger $activity): JsonResponse
     {
         $this->authorize('view', $client);
+
+        $activity->log(ActivityAction::ClientExported, $client->user, $client);
 
         return response()->json(
             $exporter->forClient($client),
@@ -187,15 +194,25 @@ class ClientController extends Controller
      * eventos no Google Agenda (LGPD, art. 18, VI). Diferente do "Remover",
      * que preserva o histórico.
      */
-    public function purge(Client $client, PersonalDataEraser $eraser): RedirectResponse
+    public function purge(Client $client, PersonalDataEraser $eraser, ActivityLogger $activity): RedirectResponse
     {
         $this->authorize('forceDelete', $client);
 
         $name = $client->name;
+        // Antes de apagar: o histórico guarda só o número do cliente, nunca o nome.
+        $activity->log(ActivityAction::ClientPurged, $client->user, $client);
         $eraser->eraseClient($client);
 
         return redirect()->route('clients.index')
             ->with('status', 'Os dados de '.$name.' foram excluídos definitivamente.');
+    }
+
+    /**
+     * Como o cliente autorizou o WhatsApp, quando o formulário informou.
+     */
+    protected function optInMethod(FormRequest $request): ?WhatsappOptInMethod
+    {
+        return WhatsappOptInMethod::tryFrom((string) $request->validated('whatsapp_opt_in_method'));
     }
 
     /**

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ActivityAction;
+use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -47,7 +49,7 @@ class LegalController extends Controller
     /**
      * Registra o aceite e volta para a página que a pessoa tinha pedido.
      */
-    public function accept(Request $request): RedirectResponse
+    public function accept(Request $request, ActivityLogger $activity): RedirectResponse
     {
         $request->validate(
             ['terms' => ['accepted']],
@@ -55,6 +57,7 @@ class LegalController extends Controller
         );
 
         $request->user()->acceptTerms()->save();
+        $activity->log(ActivityAction::TermsAccepted, $request->user());
 
         return redirect()->intended(route('dashboard'));
     }

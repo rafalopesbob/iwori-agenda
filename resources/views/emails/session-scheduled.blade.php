@@ -13,4 +13,10 @@ Caso precise remarcar, entre em contato com {{ $professionalName }}.
 
 Até lá!<br>
 {{ config('app.name') }}
+
+@if ($whatsappOptOutUrl ?? null)
+<x-mail::subcopy>
+Você também recebe as cobranças pelo WhatsApp. Para não receber mais por lá, [clique aqui]({{ $whatsappOptOutUrl }}).
+</x-mail::subcopy>
+@endif
 </x-mail::message>

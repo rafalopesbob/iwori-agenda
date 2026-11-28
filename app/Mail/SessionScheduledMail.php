@@ -33,6 +33,11 @@ class SessionScheduledMail extends Mailable implements ShouldBeEncrypted, Should
     public string $renderedBody;
 
     /**
+     * Link para o cliente parar as cobranças por WhatsApp (null se não recebe).
+     */
+    public ?string $whatsappOptOutUrl;
+
+    /**
      * Create a new message instance.
      *
      * Assunto e corpo são renderizados aqui (momento do dispatch) a partir
@@ -51,6 +56,7 @@ class SessionScheduledMail extends Mailable implements ShouldBeEncrypted, Should
 
         $this->renderedSubject = $rendered['subject'];
         $this->renderedBody = $rendered['body'];
+        $this->whatsappOptOutUrl = $session->client->whatsappOptOutUrl();
     }
 
     /**
@@ -79,6 +85,7 @@ class SessionScheduledMail extends Mailable implements ShouldBeEncrypted, Should
             markdown: 'emails.session-scheduled',
             with: [
                 'professionalName' => $this->session->client->user->name,
+                'whatsappOptOutUrl' => $this->whatsappOptOutUrl,
             ],
         );
     }

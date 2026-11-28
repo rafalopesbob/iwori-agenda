@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ActivityLog;
 use App\Models\Charge;
 use App\Models\Client;
 use App\Models\ClientSession;
@@ -52,6 +53,16 @@ class PersonalDataExporter
                 'criada_em' => $user->created_at?->toIso8601String(),
             ],
             'clientes' => $clients->map(fn (Client $client) => $this->client($client))->all(),
+            'atividade_da_conta' => $user->activityLogs()
+                ->latest('created_at')
+                ->get()
+                ->map(fn (ActivityLog $log) => [
+                    'data_hora' => $log->created_at->toIso8601String(),
+                    'acao' => $log->action->label(),
+                    'ip' => $log->ip_address,
+                    'navegador' => $log->deviceLabel(),
+                ])
+                ->all(),
             'textos_das_mensagens' => $user->emailTemplates()
                 ->get()
                 ->map(fn (EmailTemplate $template) => [

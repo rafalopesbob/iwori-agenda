@@ -73,6 +73,7 @@ class ClientPaymentFieldsTest extends TestCase
             'billing_channel' => 'both',
             'phone' => '(11) 98765-4321',
             'whatsapp_opt_in' => '1',
+            'whatsapp_opt_in_method' => 'por_escrito',
         ]))->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('clients', [
@@ -91,6 +92,7 @@ class ClientPaymentFieldsTest extends TestCase
             'payment_cycle' => 'weekly',
             'billing_channel' => 'whatsapp',
             'whatsapp_opt_in' => '1',
+            'whatsapp_opt_in_method' => 'pessoalmente',
         ]);
 
         $this->actingAs($user)->post('/clients', $payload)->assertSessionHasErrors('phone');

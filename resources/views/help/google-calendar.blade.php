@@ -51,7 +51,7 @@
 
     <section class="rounded-2xl border border-line bg-white p-6 sm:p-8">
         <h2 class="text-lg font-semibold tracking-tight text-ink mb-1">Passo a passo</h2>
-        <p class="text-sm text-muted mb-5">Você precisa de uma conta Google (Gmail ou conta do trabalho). As sessões vão para a agenda principal dessa conta.</p>
+        <p class="text-sm text-muted mb-5">Você precisa de uma conta Google (Gmail ou conta do trabalho). As sessões vão para uma agenda só delas, a "Agenda Iwori", criada na hora de conectar. O Iwori não vê nem altera as suas outras agendas.</p>
 
         <ol class="space-y-5">
             @foreach ($steps as $number => $step)

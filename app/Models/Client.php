@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BillingChannel;
 use App\Enums\PaymentCycle;
+use App\Enums\WhatsappOptInMethod;
 use App\Services\PersonalDataEraser;
 use Carbon\CarbonImmutable;
 use Database\Factories\ClientFactory;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\URL;
 
 // user_id fica fora do Fillable de propósito: o vínculo com o profissional
 // deve ser feito via relacionamento ($user->clients()->create(...)), nunca
@@ -66,6 +68,8 @@ class Client extends Model
             'billing_channel' => BillingChannel::class,
             'last_charged_at' => 'datetime',
             'whatsapp_opt_in_at' => 'datetime',
+            'whatsapp_opt_in_method' => WhatsappOptInMethod::class,
+            'whatsapp_opt_out_at' => 'datetime',
         ];
     }
 
@@ -203,13 +207,39 @@ class Client extends Model
 
     /**
      * Registra ou revoga a autorização para cobranças por WhatsApp,
-     * preservando a data original enquanto ela continuar valendo.
+     * preservando a data original (e a forma, se nenhuma nova vier)
+     * enquanto ela continuar valendo.
      */
-    public function setWhatsappOptIn(bool $granted): static
+    public function setWhatsappOptIn(bool $granted, ?WhatsappOptInMethod $method = null): static
     {
         return $this->forceFill([
             'whatsapp_opt_in_at' => $granted ? ($this->whatsapp_opt_in_at ?? now()) : null,
+            'whatsapp_opt_in_method' => $granted ? ($method ?? $this->whatsapp_opt_in_method) : null,
         ]);
+    }
+
+    /**
+     * O próprio cliente pediu para sair (link dos e-mails): a autorização
+     * cai e a data do pedido fica registrada. As cobranças seguem por e-mail.
+     */
+    public function revokeWhatsappOptIn(): static
+    {
+        return $this->forceFill([
+            'whatsapp_opt_in_at' => null,
+            'whatsapp_opt_in_method' => null,
+            'whatsapp_opt_out_at' => now(),
+        ]);
+    }
+
+    /**
+     * Link para o cliente parar as cobranças por WhatsApp, ou null quando ele
+     * não as recebe. Assinado e sem validade: vai em todos os e-mails.
+     */
+    public function whatsappOptOutUrl(): ?string
+    {
+        return $this->whatsapp_opt_in_at !== null
+            ? URL::signedRoute('whatsapp.optout', ['client' => $this->getKey()])
+            : null;
     }
 
     /**
