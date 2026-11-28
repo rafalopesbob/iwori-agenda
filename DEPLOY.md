@@ -185,7 +185,7 @@ Sem o R2, coloque `UPLOADS_DISK=local` no Render. O app funciona, mas fotos e co
 
 #### 4.6.1 Google Agenda
 
-O app só **envia** as sessões para a agenda principal da profissional, com o escopo `calendar.events`. Ele não lê a agenda do Google.
+O app cria uma agenda própria, **Agenda Iwori**, na conta Google da profissional e só **envia** as sessões para ela, com o escopo `calendar.app.created`. Ele não lê nem altera as outras agendas da conta.
 
 **Uma vez só, no [Google Cloud Console](https://console.cloud.google.com)**, com a conta Google de quem administra o sistema:
 
@@ -194,7 +194,7 @@ O app só **envia** as sessões para a agenda principal da profissional, com o e
 3. **Google Auth Platform → Branding** (a antiga "Tela de consentimento OAuth"):
    - público **Externo**;
    - nome do app "Agenda Iwori" e e-mail de suporte.
-4. **Data Access → Add or remove scopes**: adicione `https://www.googleapis.com/auth/calendar.events`. Ele aparece como escopo **sensível**.
+4. **Data Access → Add or remove scopes**: adicione `https://www.googleapis.com/auth/calendar.app.created` ("Criar agendas secundárias e gerenciar os eventos delas"). Não adicione o `calendar.events`: ele dá acesso a todas as agendas e o app não usa mais. Conexões antigas, feitas com ele, continuam funcionando na agenda principal até a profissional reconectar.
 5. **Clients → Create client → Web application**:
    - em **Authorized redirect URIs**, adicione `http://localhost/google/callback` (ambiente local) e `https://<sua-url>.onrender.com/google/callback` (produção);
    - copie o **Client ID** e o **Client secret** para `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`, no `.env` local e no Render. O secret é **segredo**.

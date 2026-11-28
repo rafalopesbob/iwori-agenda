@@ -32,6 +32,11 @@ RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && printf 'ServerTokens Prod\nServerSignature Off\n' > /etc/apache2/conf-available/zz-security.conf \
     && a2enconf zz-security
 
+# Uploads: o app aceita comprovantes de até 5 MB e fotos de até 2 MB e mostra a
+# mensagem dele acima disso. O PHP precisa deixar passar um pouco mais, senão
+# corta antes (o padrão de produção é 2 MB por arquivo e 8 MB por envio).
+RUN printf 'upload_max_filesize = 10M\npost_max_size = 12M\n' > "$PHP_INI_DIR/conf.d/zz-uploads.ini"
+
 # Aponta o docroot do Apache para o public/ do Laravel.
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \

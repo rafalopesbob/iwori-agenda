@@ -78,7 +78,7 @@ Para mudar os textos: edite as views em `resources/views/legal`, troque `version
 Os itens de prioridade alta, média e baixa do levantamento estão resolvidos. Sobram melhorias opcionais:
 
 - **CSP mais rígida:** tirar `'unsafe-inline'` e `'unsafe-eval'` do `script-src` exige o build CSP do Alpine.js e trocar as confirmações `onsubmit`/`onchange` por atributos tratados no `app.js`.
-- **Limite de upload:** o app aceita comprovantes de até 5 MB, mas o PHP da imagem Docker corta em 2 MB (`upload_max_filesize`). Não é LGPD, mas um comprovante recusado vira dado que se perde.
+- **Saída do WhatsApp sem e-mail:** o link para o cliente parar de receber cobranças pelo WhatsApp vai no rodapé dos e-mails. Quem só recebe pelo WhatsApp, sem e-mail cadastrado, precisa pedir ao profissional.
 
 ## 7. Como atender a um pedido de titular
 
