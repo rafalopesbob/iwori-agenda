@@ -176,7 +176,10 @@ class WhatsAppConnectionTest extends TestCase
             && str_contains($request->url(), '/987654321098765/message_templates')
             && $request['name'] === WhatsAppService::DEFAULT_TEMPLATE
             && $request['category'] === 'UTILITY'
-            && $request['language'] === 'pt_BR');
+            && $request['language'] === 'pt_BR'
+            // O app não recebe respostas: o texto não pode convidar o cliente a responder.
+            && str_contains($request['components'][0]['text'], 'as respostas por aqui não são lidas')
+            && ! str_contains($request['components'][0]['text'], 'responder esta mensagem'));
     }
 
     public function test_modelo_em_analise(): void

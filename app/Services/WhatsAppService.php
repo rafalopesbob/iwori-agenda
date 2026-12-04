@@ -26,9 +26,14 @@ class WhatsAppService
 
     /**
      * Texto do modelo de cobrança enviado para aprovação da Meta.
+     *
+     * O app não recebe as respostas (não há webhook) e o número ligado à API
+     * não está em nenhum celular: o texto não pode convidar o cliente a
+     * responder por aqui.
      */
     public const DEFAULT_TEMPLATE_BODY = 'Olá, {{1}}! O valor das suas sessões é {{2}}, referente a {{3}}. '
-        .'Se tiver alguma dúvida, é só responder esta mensagem.';
+        .'Esta é uma mensagem automática e as respostas por aqui não são lidas. '
+        .'Para tirar dúvidas, fale comigo pelo contato de sempre.';
 
     /**
      * Envio automático liberado neste ambiente (desligado na demonstração).
