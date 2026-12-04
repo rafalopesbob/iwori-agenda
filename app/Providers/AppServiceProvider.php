@@ -60,9 +60,10 @@ class AppServiceProvider extends ServiceProvider
             URL::forceRootUrl(config('app.url'));
         }
 
-        // Política de senha padrão para qualquer validação com Password::defaults().
+        // Política de senha padrão para qualquer validação com Password::defaults():
+        // pelo menos 10 caracteres, sem exigir tipos de caractere.
         Password::defaults(function () {
-            $rule = Password::min(12)->letters()->mixedCase()->numbers()->symbols();
+            $rule = Password::min(10);
 
             // Em produção, também rejeita senhas presentes em vazamentos conhecidos.
             return $this->app->isProduction() ? $rule->uncompromised() : $rule;

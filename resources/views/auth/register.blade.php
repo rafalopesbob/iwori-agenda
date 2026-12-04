@@ -36,7 +36,7 @@
         <div>
             <label for="password" class="block text-sm font-medium text-ink mb-1.5">Senha</label>
             <x-password-input id="password" name="password" required autocomplete="new-password" />
-            <p class="text-[13px] text-muted mt-1.5">Mínimo de 12 caracteres, com maiúsculas, minúsculas, números e símbolos.</p>
+            <p class="text-[13px] text-muted mt-1.5">Mínimo de 10 caracteres.</p>
             @error('password')
                 <p class="text-sm text-danger-ink mt-1.5">{{ $message }}</p>
             @enderror

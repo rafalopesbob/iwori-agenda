@@ -5,7 +5,7 @@
 @section('content')
 <div class="max-w-md mx-auto bg-white rounded-2xl border border-line p-6 sm:p-8 mt-8">
     <h1 class="text-2xl font-semibold tracking-tight text-ink">Criar nova senha</h1>
-    <p class="text-sm text-muted mt-1">Use pelo menos 12 caracteres, com letras maiúsculas e minúsculas, números e símbolos.</p>
+    <p class="text-sm text-muted mt-1">Use pelo menos 10 caracteres.</p>
 
     <form method="POST" action="{{ route('password.store') }}" class="space-y-5 mt-6">
         @csrf

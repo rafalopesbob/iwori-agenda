@@ -45,16 +45,16 @@ class PortugueseUiTest extends TestCase
 
     public function test_senha_curta_mostra_mensagem_em_portugues(): void
     {
-        $this->cadastro(['password' => 'Ab1!', 'password_confirmation' => 'Ab1!'])
-            ->assertSessionHasErrors(['password' => 'O campo senha precisa ter pelo menos 12 caracteres.']);
+        $this->cadastro(['password' => 'abcdefghi', 'password_confirmation' => 'abcdefghi'])
+            ->assertSessionHasErrors(['password' => 'O campo senha precisa ter pelo menos 10 caracteres.']);
     }
 
-    public function test_regras_da_senha_forte_em_portugues(): void
+    public function test_senha_de_10_caracteres_nao_exige_tipos_de_caractere(): void
     {
-        $this->cadastro(['password' => 'senhasemmaiuscula', 'password_confirmation' => 'senhasemmaiuscula'])
-            ->assertSessionHasErrors(['password' => 'O campo senha precisa ter pelo menos uma letra maiúscula e uma minúscula.'])
-            ->assertSessionHasErrors(['password' => 'O campo senha precisa ter pelo menos um número.'])
-            ->assertSessionHasErrors(['password' => 'O campo senha precisa ter pelo menos um símbolo.']);
+        $this->get('/register')->assertSee('Mínimo de 10 caracteres.');
+
+        $this->cadastro(['password' => 'abcdefghij', 'password_confirmation' => 'abcdefghij'])
+            ->assertSessionHasNoErrors();
     }
 
     public function test_confirmacao_e_obrigatorio_e_unico_em_portugues(): void
