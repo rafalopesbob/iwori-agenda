@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\WhatsappConnection;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -36,11 +38,48 @@ class WhatsAppService
         .'Para tirar dúvidas, fale comigo pelo contato de sempre.';
 
     /**
+     * Modelo padrão de quem conectou com coexistência: o número continua no
+     * app WhatsApp Business do profissional, então a resposta chega a ele.
+     */
+    public const REPLY_TEMPLATE = 'cobranca_iwori_resposta';
+
+    public const REPLY_TEMPLATE_BODY = 'Olá, {{1}}! O valor das suas sessões é {{2}}, referente a {{3}}. '
+        .'Se tiver alguma dúvida, é só responder esta mensagem.';
+
+    /**
+     * Modelo padrão para o jeito como o WhatsApp foi conectado.
+     */
+    public static function defaultTemplateFor(?WhatsappConnection $connection): string
+    {
+        return $connection === WhatsappConnection::Coexistence ? self::REPLY_TEMPLATE : self::DEFAULT_TEMPLATE;
+    }
+
+    /**
+     * Texto do modelo padrão para o jeito como o WhatsApp foi conectado.
+     */
+    public static function defaultTemplateBodyFor(?WhatsappConnection $connection): string
+    {
+        return $connection === WhatsappConnection::Coexistence ? self::REPLY_TEMPLATE_BODY : self::DEFAULT_TEMPLATE_BODY;
+    }
+
+    /**
      * Envio automático liberado neste ambiente (desligado na demonstração).
      */
     public function isEnabled(): bool
     {
         return (bool) config('services.whatsapp.enabled', true);
+    }
+
+    /**
+     * Botão "Conectar com a Meta" disponível: o app do Iwori na Meta está
+     * configurado (ID, chave secreta e configuração do login).
+     */
+    public function isEmbeddedSignupAvailable(): bool
+    {
+        return $this->isEnabled()
+            && filled(config('services.whatsapp.app_id'))
+            && filled(config('services.whatsapp.app_secret'))
+            && filled(config('services.whatsapp.config_id'));
     }
 
     /**
@@ -59,14 +98,15 @@ class WhatsAppService
      * cobrança usa sempre modelo.
      *
      * @param  array<int, string|int|float>  $params  Parâmetros do corpo, na ordem do modelo.
+     * @return string|null ID da mensagem na Meta (wamid), ou null quando nada foi enviado.
      */
-    public function sendTemplate(User $user, string $to, string $template, array $params = []): void
+    public function sendTemplate(User $user, string $to, string $template, array $params = []): ?string
     {
         if (! $this->isConfiguredFor($user)) {
-            return;
+            return null;
         }
 
-        $this->client($user->whatsapp_token)
+        return $this->client($user->whatsapp_token)
             ->post($this->url($user->whatsapp_phone_number_id.'/messages'), [
                 'messaging_product' => 'whatsapp',
                 'to' => $to,
@@ -85,7 +125,8 @@ class WhatsAppService
                     ],
                 ],
             ])
-            ->throw();
+            ->throw()
+            ->json('messages.0.id');
     }
 
     /**
@@ -149,25 +190,123 @@ class WhatsAppService
     }
 
     /**
-     * Envia o modelo de cobrança padrão para aprovação na conta do profissional.
+     * Envia o modelo de cobrança padrão para aprovação na conta do
+     * profissional: o que convida a responder na coexistência, o outro nos
+     * demais casos.
      *
      * @throws WhatsAppConnectionException quando a Meta recusa ou não responde.
      */
     public function createChargeTemplate(User $user): void
     {
+        $connection = $user->whatsappConnection();
+
+        $this->call(fn () => $this->client($user->whatsapp_token)
+            ->post($this->url($user->whatsapp_business_account_id.'/message_templates'), [
+                'name' => self::defaultTemplateFor($connection),
+                'language' => 'pt_BR',
+                'category' => 'UTILITY',
+                'components' => [[
+                    'type' => 'BODY',
+                    'text' => self::defaultTemplateBodyFor($connection),
+                    'example' => ['body_text' => [['Ana', 'R$ 480,00', '01/07/2026 a 31/07/2026']]],
+                ]],
+            ]));
+    }
+
+    // ── Botão "Conectar com a Meta" (Embedded Signup) ──────────────────
+
+    /**
+     * Troca o código devolvido pela janela da Meta (vale 5 minutos) pelo
+     * token da conta do profissional. Só servidor com servidor: a chave
+     * secreta do app nunca vai para o navegador.
+     *
+     * @throws WhatsAppConnectionException
+     */
+    public function exchangeCode(string $code): string
+    {
+        $token = $this->call(fn () => Http::acceptJson()->timeout(15)
+            ->get($this->url('oauth/access_token'), [
+                'client_id' => config('services.whatsapp.app_id'),
+                'client_secret' => config('services.whatsapp.app_secret'),
+                'code' => $code,
+            ]))->json('access_token');
+
+        if (blank($token)) {
+            throw new WhatsAppConnectionException('A Meta não devolveu o acesso à conta. Tente conectar de novo.');
+        }
+
+        return $token;
+    }
+
+    /**
+     * Inscreve o app do Iwori nos avisos (webhooks) da conta do WhatsApp do
+     * profissional: situação dos envios, respostas e mudanças na conta.
+     *
+     * @throws WhatsAppConnectionException
+     */
+    public function subscribeApp(string $wabaId, string $token): void
+    {
+        $this->call(fn () => $this->client($token)->post($this->url($wabaId.'/subscribed_apps')));
+    }
+
+    /**
+     * Registra na Cloud API um número novo (fora da coexistência), com o PIN
+     * da verificação em duas etapas.
+     *
+     * @throws WhatsAppConnectionException
+     */
+    public function registerPhone(string $phoneNumberId, string $token, string $pin): void
+    {
+        $this->call(fn () => $this->client($token)->post($this->url($phoneNumberId.'/register'), [
+            'messaging_product' => 'whatsapp',
+            'pin' => $pin,
+        ]));
+    }
+
+    /**
+     * Coexistência: a Meta exige pedir, em até 24 horas, a sincronização dos
+     * contatos e do histórico do app WhatsApp Business, senão desfaz a
+     * conexão. O Iwori pede, mas não assina esses avisos nem guarda nada:
+     * as conversas ficam só no celular do profissional (LGPD, art. 6º, III).
+     *
+     * @throws WhatsAppConnectionException
+     */
+    public function requestCoexistenceSync(string $phoneNumberId, string $token): void
+    {
+        foreach (['smb_app_state_sync', 'history'] as $syncType) {
+            $this->call(fn () => $this->client($token)->post($this->url($phoneNumberId.'/smb_app_data'), [
+                'messaging_product' => 'whatsapp',
+                'sync_type' => $syncType,
+            ]));
+        }
+    }
+
+    /**
+     * Confere a assinatura (X-Hub-Signature-256) de um aviso da Meta: HMAC
+     * SHA-256 do corpo cru com a chave secreta do app.
+     */
+    public function hasValidSignature(string $payload, ?string $signature): bool
+    {
+        $secret = (string) config('services.whatsapp.app_secret');
+
+        if ($secret === '' || blank($signature) || ! str_starts_with($signature, 'sha256=')) {
+            return false;
+        }
+
+        return hash_equals('sha256='.hash_hmac('sha256', $payload, $secret), $signature);
+    }
+
+    /**
+     * Faz a chamada à Meta e traduz as falhas para o profissional.
+     *
+     * @param  callable(): Response  $request
+     *
+     * @throws WhatsAppConnectionException
+     */
+    protected function call(callable $request): Response
+    {
         try {
-            $this->client($user->whatsapp_token)
-                ->post($this->url($user->whatsapp_business_account_id.'/message_templates'), [
-                    'name' => self::DEFAULT_TEMPLATE,
-                    'language' => 'pt_BR',
-                    'category' => 'UTILITY',
-                    'components' => [[
-                        'type' => 'BODY',
-                        'text' => self::DEFAULT_TEMPLATE_BODY,
-                        'example' => ['body_text' => [['Ana', 'R$ 480,00', '01/07/2026 a 31/07/2026']]],
-                    ]],
-                ])
-                ->throw();
+            return $request()->throw();
         } catch (RequestException $e) {
             throw new WhatsAppConnectionException($this->metaError($e));
         } catch (ConnectionException) {

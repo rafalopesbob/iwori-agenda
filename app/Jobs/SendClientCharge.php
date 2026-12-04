@@ -68,7 +68,7 @@ class SendClientCharge implements ShouldQueue
                     $client->name,
                     'R$ '.number_format($charge['total'], 2, ',', '.'),
                     $start->format('d/m/Y').' a '.$end->format('d/m/Y'),
-                ]);
+                ], $client->id);
             }
 
             return;

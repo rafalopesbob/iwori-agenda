@@ -44,6 +44,10 @@ class AppServiceProvider extends ServiceProvider
             config([
                 'mail.default' => 'log',
                 'services.whatsapp.enabled' => false,
+                'services.whatsapp.app_id' => null,
+                'services.whatsapp.app_secret' => null,
+                'services.whatsapp.config_id' => null,
+                'services.whatsapp.webhook_verify_token' => null,
                 'services.google.client_id' => null,
                 'services.google.client_secret' => null,
                 'filesystems.uploads' => 'local',

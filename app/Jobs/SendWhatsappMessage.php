@@ -2,7 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Models\Client;
 use App\Models\User;
+use App\Models\WhatsappMessage;
 use App\Services\WhatsAppService;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -43,19 +45,40 @@ class SendWhatsappMessage implements ShouldBeEncrypted, ShouldQueue
      * WhatsApp do profissional ($user), nunca de um número do sistema.
      *
      * @param  array<int, string>  $params  Parâmetros do corpo, na ordem do modelo.
+     * @param  int|null  $clientId  Cliente que recebe, para o histórico de mensagens.
      */
     public function __construct(
         public User $user,
         public string $to,
         public string $template,
         public array $params = [],
+        public ?int $clientId = null,
     ) {}
 
     /**
      * Execute the job.
+     *
+     * Guarda o envio com o ID que a Meta devolveu: é por ele que os avisos
+     * do webhook (entregue, lida, falhou) chegam à mensagem certa.
      */
     public function handle(WhatsAppService $whatsapp): void
     {
-        $whatsapp->sendTemplate($this->user, $this->to, $this->template, $this->params);
+        $messageId = $whatsapp->sendTemplate($this->user, $this->to, $this->template, $this->params);
+
+        if ($messageId === null) {
+            return;
+        }
+
+        WhatsappMessage::firstOrCreate(['wa_message_id' => $messageId], [
+            'user_id' => $this->user->id,
+            // O cliente pode ter sido excluído enquanto o job esperava na fila.
+            'client_id' => $this->clientId !== null && Client::withTrashed()->whereKey($this->clientId)->exists() ? $this->clientId : null,
+            'direction' => WhatsappMessage::OUT,
+            'contact_phone' => $this->to,
+            'type' => 'template',
+            'template' => $this->template,
+            'status' => 'accepted',
+            'status_at' => now(),
+        ]);
     }
 }

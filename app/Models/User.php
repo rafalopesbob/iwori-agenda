@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\WhatsappConnection;
 use App\Notifications\ResetPasswordQueued;
 use App\Notifications\VerifyEmailQueued;
 use App\Services\WhatsAppService;
@@ -15,7 +16,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token', 'google_id', 'google_access_token', 'google_refresh_token', 'whatsapp_token'])]
+#[Hidden(['password', 'remember_token', 'google_id', 'google_access_token', 'google_refresh_token', 'whatsapp_token', 'whatsapp_pin'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -57,6 +58,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'google_refresh_token' => 'encrypted',
             'google_token_expires_at' => 'datetime',
             'whatsapp_token' => 'encrypted',
+            'whatsapp_pin' => 'encrypted',
+            'whatsapp_connection' => WhatsappConnection::class,
             'whatsapp_connected_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
         ];
@@ -93,11 +96,54 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Como o WhatsApp foi conectado. Conexões anteriores ao botão da Meta
+     * não têm o campo e são todas manuais.
+     */
+    public function whatsappConnection(): ?WhatsappConnection
+    {
+        if (! $this->hasWhatsapp()) {
+            return null;
+        }
+
+        return $this->whatsapp_connection ?? WhatsappConnection::Manual;
+    }
+
+    /**
      * Nome do modelo aprovado na Meta usado nas cobranças por WhatsApp.
+     *
+     * Na coexistência as respostas chegam no app WhatsApp Business do
+     * profissional, então o modelo padrão convida o cliente a responder.
      */
     public function whatsappTemplate(): string
     {
-        return $this->whatsapp_template ?: WhatsAppService::DEFAULT_TEMPLATE;
+        return $this->whatsapp_template ?: WhatsAppService::defaultTemplateFor($this->whatsappConnection());
+    }
+
+    /**
+     * Desfaz a conexão do WhatsApp: o envio automático para, e os botões
+     * "WhatsApp" (que abrem o celular) continuam. O histórico de mensagens fica.
+     */
+    public function disconnectWhatsapp(): void
+    {
+        $this->forceFill([
+            'whatsapp_phone_number_id' => null,
+            'whatsapp_business_account_id' => null,
+            'whatsapp_token' => null,
+            'whatsapp_display_phone' => null,
+            'whatsapp_verified_name' => null,
+            'whatsapp_template' => null,
+            'whatsapp_connection' => null,
+            'whatsapp_pin' => null,
+            'whatsapp_connected_at' => null,
+        ])->save();
+    }
+
+    /**
+     * Mensagens de WhatsApp com os clientes (cobranças enviadas e respostas).
+     */
+    public function whatsappMessages(): HasMany
+    {
+        return $this->hasMany(WhatsappMessage::class);
     }
 
     /**

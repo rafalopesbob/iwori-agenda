@@ -62,7 +62,7 @@ class SendSessionCharge implements ShouldQueue
                 $client->name,
                 'R$ '.number_format((float) $session->value, 2, ',', '.'),
                 $session->scheduled_at->format('d/m/Y \à\s H:i'),
-            ]);
+            ], $client->id);
         }
     }
 }

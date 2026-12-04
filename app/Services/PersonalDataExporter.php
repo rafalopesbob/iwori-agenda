@@ -8,6 +8,7 @@ use App\Models\Client;
 use App\Models\ClientSession;
 use App\Models\EmailTemplate;
 use App\Models\User;
+use App\Models\WhatsappMessage;
 
 /**
  * Monta a cópia dos dados pessoais para portabilidade e acesso (LGPD, art. 18,
@@ -31,6 +32,7 @@ class PersonalDataExporter
             ->with([
                 'sessions' => fn ($query) => $query->withTrashed()->orderBy('scheduled_at'),
                 'charges' => fn ($query) => $query->orderBy('period_start'),
+                'whatsappMessages' => fn ($query) => $query->orderBy('created_at'),
             ])
             ->orderBy('name')
             ->get();
@@ -53,6 +55,17 @@ class PersonalDataExporter
                 'criada_em' => $user->created_at?->toIso8601String(),
             ],
             'clientes' => $clients->map(fn (Client $client) => $this->client($client))->all(),
+            // Mensagens de números que não estão entre os clientes.
+            'mensagens_whatsapp_sem_cliente' => $user->whatsappMessages()
+                ->whereNull('client_id')
+                ->orderBy('created_at')
+                ->get()
+                ->map(fn (WhatsappMessage $message) => [
+                    'data_hora' => $message->created_at?->toIso8601String(),
+                    'numero' => $message->contact_phone,
+                    'tipo' => $message->type,
+                    'texto' => $message->body,
+                ])->all(),
             'atividade_da_conta' => $user->activityLogs()
                 ->latest('created_at')
                 ->get()
@@ -86,6 +99,7 @@ class PersonalDataExporter
         $client->load([
             'sessions' => fn ($query) => $query->withTrashed()->orderBy('scheduled_at'),
             'charges' => fn ($query) => $query->orderBy('period_start'),
+            'whatsappMessages' => fn ($query) => $query->orderBy('created_at'),
         ]);
 
         return [
@@ -133,6 +147,14 @@ class PersonalDataExporter
                 'paga_em' => $charge->paid_at?->toIso8601String(),
                 'tem_comprovante' => $charge->receipt_path !== null,
                 'observacoes' => $charge->notes,
+            ])->all(),
+            'mensagens_whatsapp' => $client->whatsappMessages->map(fn (WhatsappMessage $message) => [
+                'data_hora' => $message->created_at?->toIso8601String(),
+                'direcao' => $message->isIncoming() ? 'recebida' : 'enviada',
+                'tipo' => $message->type,
+                'modelo' => $message->template,
+                'texto' => $message->body,
+                'situacao' => $message->status,
             ])->all(),
         ];
     }

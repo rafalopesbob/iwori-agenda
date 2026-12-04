@@ -60,6 +60,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->append(SecurityHeaders::class);
 
+        // A Meta não tem token CSRF: o webhook confere a assinatura dela.
+        $middleware->validateCsrfTokens(except: ['webhooks/whatsapp']);
+
         $middleware->alias([
             'not-demo' => DisabledInDemo::class,
             'terms' => EnsureTermsAccepted::class,

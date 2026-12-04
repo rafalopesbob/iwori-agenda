@@ -24,10 +24,11 @@ class ReencryptData extends Command
      * @var array<string, array<int, string>>
      */
     public const COLUMNS = [
-        'users' => ['google_access_token', 'google_refresh_token', 'whatsapp_token'],
+        'users' => ['google_access_token', 'google_refresh_token', 'whatsapp_token', 'whatsapp_pin'],
         'clients' => ['notes'],
         'client_sessions' => ['notes'],
         'charges' => ['notes'],
+        'whatsapp_messages' => ['body'],
     ];
 
     /**

@@ -18,13 +18,14 @@ O app atende atendimento clínico (psicologia, terapias). A agenda e as anotaç�
 | Titular | Dados | Onde | Proteção |
 |---|---|---|---|
 | Profissional | nome, e-mail, senha, foto, `google_id`, e-mail para respostas, aceite dos termos | `users`, disco de uploads (`avatars/{id}`) | senha com hash; foto privada |
-| Profissional | tokens do Google e do WhatsApp | `users` | criptografados (`APP_KEY`) |
+| Profissional | tokens do Google e do WhatsApp, PIN do número registrado pelo Iwori | `users` | criptografados (`APP_KEY`) |
 | Profissional | IP e navegador | `sessions` | apagados pela coleta de lixo da sessão |
 | Cliente | nome, e-mail, celular, valor e ciclo de pagamento, canal de cobrança, autorização do WhatsApp | `clients` | isolamento por profissional (policies) |
 | Cliente | anotações | `clients.notes`, `client_sessions.notes`, `charges.notes` | criptografadas (`APP_KEY`) |
 | Cliente | sessões (data, presença, falta, valor) e cobranças | `client_sessions`, `charges` | isolamento por profissional |
 | Cliente | comprovantes de pagamento | disco de uploads (`receipts/{user_id}`) | privados, só o dono baixa |
 | Cliente | nome, celular e valores dentro das mensagens na fila | `jobs`, `failed_jobs` | payload criptografado (`ShouldBeEncrypted`) |
+| Cliente | cobranças enviadas por WhatsApp (situação da entrega) e, nos números só da API, as respostas recebidas pelo webhook | `whatsapp_messages` | texto criptografado (`APP_KEY`); na coexistência nada das conversas é guardado; apagadas em 12 meses (`LGPD_WHATSAPP_MESSAGES_RETENTION_MONTHS`) ou com o cliente |
 
 ## 3. Fornecedores e transferência internacional
 
@@ -35,7 +36,7 @@ O app atende atendimento clínico (psicologia, terapias). A agenda e as anotaç�
 | Cloudflare R2 | arquivos | fotos e comprovantes | global |
 | Brevo | e-mail | destinatário e conteúdo | França |
 | Google | login e Google Agenda (opcional) | primeiro nome e inicial do cliente, horário | EUA |
-| Meta | WhatsApp automático (opcional, conta do profissional) | celular, nome, valor | EUA |
+| Meta | WhatsApp automático (opcional, conta do profissional); com o botão "Conectar com a Meta", o Iwori atua como *Tech Provider* e recebe os avisos (webhook) de entrega e das respostas | celular, nome, valor | EUA |
 | Have I Been Pwned | senha vazada | 5 caracteres do hash, sem dado pessoal | global |
 
 Toda transferência sai do Brasil (art. 33). A Política diz que ela se apoia nas cláusulas contratuais dos fornecedores: **isso precisa ser verdade antes de publicar** (seção 5).
@@ -48,7 +49,8 @@ Toda transferência sai do Brasil (art. 33). A Política diz que ela se apoia na
 | Prova do aceite (art. 8º) | `users.terms_version` e `users.terms_accepted_at`; [EnsureTermsAccepted](../app/Http/Middleware/EnsureTermsAccepted.php) pede novo aceite quando `legal.version` muda e para contas criadas pelo Google |
 | Acesso e portabilidade (art. 18, II e V) | Meu perfil → Seus dados → Exportar (JSON); ficha do cliente → Exportar dados ([PersonalDataExporter](../app/Services/PersonalDataExporter.php)) |
 | Eliminação (art. 18, VI) | Excluir minha conta; Excluir definitivamente o cliente, também na lista em Situação → Removidos ([PersonalDataEraser](../app/Services/PersonalDataEraser.php)) |
-| Retenção (art. 16) | `model:prune` apaga clientes removidos há mais de `LGPD_REMOVED_CLIENT_RETENTION_DAYS` (padrão 5 anos); `queue:prune-failed` e `auth:clear-resets` diários ([bootstrap/app.php](../bootstrap/app.php)) |
+| Retenção (art. 16) | `model:prune` apaga clientes removidos há mais de `LGPD_REMOVED_CLIENT_RETENTION_DAYS` (padrão 5 anos) e mensagens de WhatsApp com mais de `LGPD_WHATSAPP_MESSAGES_RETENTION_MONTHS` (padrão 12 meses); `queue:prune-failed` e `auth:clear-resets` diários ([bootstrap/app.php](../bootstrap/app.php)) |
+| Minimização no WhatsApp | na coexistência (número que continua no app WhatsApp Business) o Iwori pede a sincronização exigida pela Meta, mas não assina os avisos de histórico e não guarda conversas; das respostas recebidas guarda só o texto, sem baixar fotos, áudios ou arquivos; o e-mail que avisa o profissional não leva o texto ([WhatsAppWebhookHandler](../app/Services/WhatsAppWebhookHandler.php)) |
 | Minimização | Google Agenda recebe "Sessão — Ana S.", sem nome completo, anotações ou valores, numa agenda própria ("Agenda Iwori") com a permissão mínima `calendar.app.created`: o app não enxerga as outras agendas. Conexões antigas (`calendar.events`, agenda principal) recebem aviso no perfil para reconectar |
 | Registro das operações (art. 37) e de acesso (Marco Civil, art. 15) | tabela `activity_logs` ([ActivityLogger](../app/Services/ActivityLogger.php)): entradas na conta, aceite dos termos, troca de senha e e-mail, exportações, remoção e exclusão de cliente, abertura de comprovante e pedido do cliente para sair do WhatsApp, com data, hora, IP e navegador. Fica 6 meses, inclusive após a exclusão da conta, e o profissional vê em Meu perfil → Atividade da conta. Não grava na demonstração |
 | Prova e revogação do consentimento do WhatsApp (arts. 8º e 18, IX) | o profissional informa como o cliente autorizou (`clients.whatsapp_opt_in_method`); os e-mails ao cliente levam um link assinado para ele sair sozinho (`whatsapp_opt_out_at`), e a cobrança segue por e-mail |
@@ -78,7 +80,8 @@ Para mudar os textos: edite as views em `resources/views/legal`, troque `version
 Os itens de prioridade alta, média e baixa do levantamento estão resolvidos. Sobram melhorias opcionais:
 
 - **CSP mais rígida:** tirar `'unsafe-inline'` e `'unsafe-eval'` do `script-src` exige o build CSP do Alpine.js e trocar as confirmações `onsubmit`/`onchange` por atributos tratados no `app.js`.
-- **Saída do WhatsApp sem e-mail:** o link para o cliente parar de receber cobranças pelo WhatsApp vai no rodapé dos e-mails. Quem só recebe pelo WhatsApp, sem e-mail cadastrado, precisa pedir ao profissional.
+- **Saída do WhatsApp sem e-mail:** o link para o cliente parar de receber cobranças pelo WhatsApp vai no rodapé dos e-mails. Quem só recebe pelo WhatsApp, sem e-mail cadastrado, precisa pedir ao profissional. Com o webhook, dá para tratar uma resposta como "SAIR" e revogar a autorização.
+- **Responder pelo Iwori:** nos números só da API, o profissional lê as respostas no Iwori mas ainda não responde por ele (mensagem livre na janela de 24 horas).
 
 ## 7. Como atender a um pedido de titular
 

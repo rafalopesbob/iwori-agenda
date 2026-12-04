@@ -4,6 +4,7 @@
 
 @php
     $input = 'w-full rounded-xl border border-line-strong bg-white px-3.5 py-2.5 text-[15px] text-ink placeholder:text-subtle focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25';
+    $viaMeta = $connection?->viaMeta() ?? false;
 @endphp
 
 @section('content')
@@ -36,11 +37,24 @@
                 @if ($connected)
                     <h2 class="text-lg font-semibold tracking-tight text-ink">Conectado: {{ $user->whatsapp_display_phone }}</h2>
                     <p class="text-sm text-muted mt-1">
+                        {{ $connection->label() }} ·
                         @if ($user->whatsapp_verified_name)
                             Nome na Meta: {{ $user->whatsapp_verified_name }} ·
                         @endif
                         conferido em {{ $user->whatsapp_connected_at?->format('d/m/Y H:i') }}.
                     </p>
+
+                    @if ($connection === App\Enums\WhatsappConnection::Coexistence)
+                        <p class="text-sm text-muted mt-2">
+                            O número continua no app WhatsApp Business do seu celular, e as respostas dos clientes chegam lá.
+                        </p>
+                    @elseif ($connection === App\Enums\WhatsappConnection::Meta)
+                        <p class="text-sm text-muted mt-2">
+                            Este número é usado só pelo envio automático: as respostas dos clientes aparecem aqui, em
+                            <a href="#respostas" class="font-medium text-brand hover:underline">Respostas recebidas</a>,
+                            e na ficha de cada cliente, e você recebe um aviso por e-mail.
+                        </p>
+                    @endif
 
                     <div class="mt-4 rounded-xl bg-canvas px-4 py-3 text-sm">
                         <p class="font-medium text-ink">Modelo de cobrança: <span class="font-mono text-[13px]">{{ $user->whatsappTemplate() }}</span></p>
@@ -72,6 +86,21 @@
                                 <p class="mt-1 text-muted">Não deu para consultar a situação do modelo agora. Tente recarregar a página.</p>
                         @endswitch
                     </div>
+
+                    @if ($viaMeta)
+                        <p class="mt-4 text-[13px] text-muted">
+                            A Meta cobra cada cobrança enviada direto de você: cadastre uma forma de pagamento no
+                            <a href="https://business.facebook.com/wa/manage/home/" target="_blank" rel="noopener" class="font-medium text-brand hover:underline">Gerenciador do WhatsApp</a>,
+                            em Configurações de pagamento. As mensagens que você manda pelo celular continuam grátis.
+                        </p>
+                    @endif
+
+                    <form method="POST" action="{{ route('whatsapp.destroy') }}" class="mt-4 border-t border-line pt-4"
+                          onsubmit="return confirm('Desconectar o WhatsApp? As cobranças automáticas voltam a ir por e-mail.');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="inline-flex items-center min-h-11 text-sm font-medium text-danger-ink hover:underline">Desconectar este número</button>
+                    </form>
                 @else
                     <h2 class="text-lg font-semibold tracking-tight text-ink">Ainda não conectado</h2>
                     <p class="text-sm text-muted mt-1">
@@ -83,123 +112,211 @@
         </div>
     </div>
 
-    {{-- Conectar --}}
-    <div class="bg-white rounded-2xl border border-line p-6 sm:p-8">
-        <h2 class="text-lg font-semibold tracking-tight text-ink">{{ $connected ? 'Dados da conexão' : 'Conectar o seu número' }}</h2>
-        <p class="text-sm text-muted mt-1 mb-5">
-            Os dados vêm do painel da Meta (veja o passo a passo abaixo). Ao salvar, o Agenda Iwori confere com a Meta
-            qual é o número antes de conectar.
-        </p>
+    {{-- Conectar com a Meta (Embedded Signup) --}}
+    @if ($embeddedSignup)
+        <div class="bg-white rounded-2xl border border-line p-6 sm:p-8">
+            <h2 class="text-lg font-semibold tracking-tight text-ink">{{ $connected ? 'Conectar outro número' : 'Conectar com a Meta' }}</h2>
+            <p class="text-sm text-muted mt-1">
+                Uma janela da Meta abre: entre com o seu Facebook, escolha a empresa e o número. O Agenda Iwori faz o
+                resto sozinho e já envia o modelo de cobrança para aprovação.
+            </p>
+            <ul class="mt-3 space-y-1.5 text-sm text-ink list-disc pl-5 marker:text-muted">
+                <li>
+                    <strong class="font-semibold">Usa o app WhatsApp Business?</strong> Escolha o número dele: ele continua
+                    funcionando no celular, e as respostas dos clientes chegam lá. A Meta pede para confirmar no app com um
+                    QR code (app atualizado).
+                </li>
+                <li>
+                    <strong class="font-semibold">Número novo?</strong> Ele fica só com o envio automático, e as respostas
+                    aparecem aqui no Agenda Iwori.
+                </li>
+            </ul>
 
-        <form method="POST" action="{{ route('whatsapp.update') }}" class="space-y-5" autocomplete="off">
-            @csrf
-            @method('PUT')
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                    <label for="whatsapp_phone_number_id" class="block text-sm font-medium text-ink mb-1.5">ID do número *</label>
-                    <input id="whatsapp_phone_number_id" name="whatsapp_phone_number_id" inputmode="numeric" required
-                           value="{{ old('whatsapp_phone_number_id', $user->whatsapp_phone_number_id) }}" placeholder="Ex.: 123456789012345" class="{{ $input }}">
-                    <p class="text-[13px] text-muted mt-1.5">“Identificação do número de telefone” (Phone number ID).</p>
-                    @error('whatsapp_phone_number_id') <p class="text-sm text-danger-ink mt-1.5">{{ $message }}</p> @enderror
-                </div>
-                <div>
-                    <label for="whatsapp_business_account_id" class="block text-sm font-medium text-ink mb-1.5">ID da conta do WhatsApp Business *</label>
-                    <input id="whatsapp_business_account_id" name="whatsapp_business_account_id" inputmode="numeric" required
-                           value="{{ old('whatsapp_business_account_id', $user->whatsapp_business_account_id) }}" placeholder="Ex.: 987654321098765" class="{{ $input }}">
-                    <p class="text-[13px] text-muted mt-1.5">“Identificação da conta do WhatsApp Business” (WABA ID).</p>
-                    @error('whatsapp_business_account_id') <p class="text-sm text-danger-ink mt-1.5">{{ $message }}</p> @enderror
-                </div>
-            </div>
-
-            <div>
-                <label for="whatsapp_token" class="block text-sm font-medium text-ink mb-1.5">Token de acesso {{ $user->whatsapp_token ? '' : '*' }}</label>
-                {{-- O token salvo nunca volta para a tela. --}}
-                <input id="whatsapp_token" name="whatsapp_token" type="password" autocomplete="new-password" @unless ($user->whatsapp_token) required @endunless
-                       placeholder="{{ $user->whatsapp_token ? 'Token salvo. Deixe em branco para manter.' : 'Token permanente do usuário do sistema' }}" class="{{ $input }}">
-                <p class="text-[13px] text-muted mt-1.5">Fica guardado criptografado e não aparece de novo nesta tela.</p>
-                @error('whatsapp_token') <p class="text-sm text-danger-ink mt-1.5">{{ $message }}</p> @enderror
-            </div>
-
-            <div>
-                <label for="whatsapp_template" class="block text-sm font-medium text-ink mb-1.5">Modelo de cobrança (opcional)</label>
-                <input id="whatsapp_template" name="whatsapp_template" value="{{ old('whatsapp_template', $user->whatsapp_template) }}"
-                       placeholder="{{ $defaultTemplate }}" class="{{ $input }} font-mono">
-                <p class="text-[13px] text-muted mt-1.5">
-                    Em branco, usamos o <span class="font-mono">{{ $defaultTemplate }}</span>, que dá para criar por aqui depois de conectar.
-                    Se usar outro modelo seu, ele precisa estar em português e ter 3 variáveis, nesta ordem: cliente, valor e período.
-                </p>
-                @error('whatsapp_template') <p class="text-sm text-danger-ink mt-1.5">{{ $message }}</p> @enderror
-            </div>
-
-            <div class="flex flex-wrap items-center gap-3 pt-1">
-                <button type="submit" @disabled(! $enabled)
-                        class="inline-flex items-center justify-center min-h-11 px-5 rounded-xl bg-brand hover:bg-brand-dark text-white text-sm font-semibold transition-colors disabled:opacity-50">
-                    {{ $connected ? 'Salvar e conferir' : 'Conectar e conferir' }}
+            <div class="mt-5 flex flex-wrap items-center gap-3">
+                <button type="button" id="meta-connect" @disabled(! $enabled)
+                        data-label="{{ $connected ? 'Conectar outro número com a Meta' : 'Conectar com a Meta' }}"
+                        class="inline-flex items-center justify-center min-h-11 px-5 rounded-xl bg-brand hover:bg-brand-dark text-white text-sm font-semibold transition-colors disabled:opacity-60">
+                    {{ $connected ? 'Conectar outro número com a Meta' : 'Conectar com a Meta' }}
                 </button>
             </div>
-        </form>
-
-        @if ($connected)
-            <form method="POST" action="{{ route('whatsapp.destroy') }}" class="mt-4 border-t border-line pt-4"
-                  onsubmit="return confirm('Desconectar o WhatsApp? As cobranças automáticas voltam a ir por e-mail.');">
-                @csrf
-                @method('DELETE')
-                <button type="submit" class="inline-flex items-center min-h-11 text-sm font-medium text-danger-ink hover:underline">Desconectar este número</button>
-            </form>
-        @endif
-    </div>
-
-    {{-- Passo a passo --}}
-    <div class="bg-white rounded-2xl border border-line p-6 sm:p-8">
-        <h2 class="text-lg font-semibold tracking-tight text-ink">Passo a passo na Meta</h2>
-
-        <div class="mt-4 rounded-xl bg-warn-tint px-4 py-3 text-sm text-warn-ink">
-            <strong class="font-semibold">Antes de começar:</strong> o número conectado por aqui passa a ser usado pela Meta
-            e <strong class="font-semibold">deixa de funcionar no app do WhatsApp</strong> do celular. Use um número só para as
-            cobranças (um chip do consultório, por exemplo). Para usar o mesmo número no app e no envio automático, vai
-            existir o botão oficial “Conectar com a Meta”, que ainda não está disponível.
+            <p id="meta-connect-error" role="alert" hidden class="mt-3 rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger-ink"></p>
         </div>
 
-        <ol class="mt-5 space-y-4 text-sm text-ink list-decimal pl-5 marker:font-semibold marker:text-muted">
-            <li>
-                Crie (ou use) uma conta empresarial da Meta em
-                <a href="https://business.facebook.com" target="_blank" rel="noopener" class="font-medium text-brand hover:underline">business.facebook.com</a>.
-            </li>
-            <li>
-                Em <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener" class="font-medium text-brand hover:underline">developers.facebook.com/apps</a>,
-                crie um app do tipo <em>Empresa</em> ligado a essa conta e adicione o produto <strong class="font-semibold">WhatsApp</strong>.
-            </li>
-            <li>
-                No app, abra <strong class="font-semibold">WhatsApp → Configuração da API</strong>, adicione o seu número e confirme
-                com o código que chega por SMS ou ligação.
-            </li>
-            <li>
-                Na mesma tela, copie a <strong class="font-semibold">Identificação do número de telefone</strong> e a
-                <strong class="font-semibold">Identificação da conta do WhatsApp Business</strong>.
-            </li>
-            <li>
-                Gere um token que não expira: em <strong class="font-semibold">Configurações do negócio → Usuários do sistema</strong>,
-                crie um usuário do sistema, dê a ele acesso ao app e à conta do WhatsApp e gere um token com as permissões
-                <span class="font-mono text-[13px]">whatsapp_business_messaging</span> e
-                <span class="font-mono text-[13px]">whatsapp_business_management</span>, com validade “Nunca”.
-            </li>
-            <li>
-                Cadastre uma forma de pagamento na conta do WhatsApp Business. A Meta cobra as mensagens de cobrança direto
-                de você, por mensagem enviada.
-            </li>
-            <li>Cole os dois IDs e o token no formulário acima e clique em <strong class="font-semibold">Conectar e conferir</strong>.</li>
-            <li>
-                Clique em <strong class="font-semibold">Criar o modelo de cobrança na Meta</strong> e aguarde a aprovação
-                (costuma levar de minutos a algumas horas). O texto enviado para aprovação é:
-                <span class="block mt-2 rounded-xl bg-canvas px-4 py-3 text-muted">{{ $defaultTemplateBody }}</span>
-                <span class="block mt-1 text-[13px] text-muted">({{ '{' }}{1}} é o nome do cliente, {{ '{' }}{2}} o valor e {{ '{' }}{3}} o período.)</span>
-            </li>
-            <li>
-                Nos clientes que vão receber pelo WhatsApp: canal de cobrança “WhatsApp” ou “E-mail + WhatsApp”, celular
-                preenchido e a autorização do cliente marcada.
-            </li>
-        </ol>
-    </div>
+        <script>
+            (() => {
+                const button = document.getElementById('meta-connect');
+                const errorBox = document.getElementById('meta-connect-error');
+                const endpoint = @json(route('whatsapp.embedded'));
+                const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                let session = null;
+                let code = null;
+                let sending = false;
+                let waitTimer = null;
+
+                const reset = () => {
+                    button.disabled = false;
+                    button.textContent = button.dataset.label;
+                };
+
+                const fail = (message) => {
+                    clearTimeout(waitTimer);
+                    session = null;
+                    code = null;
+                    sending = false;
+                    errorBox.textContent = message;
+                    errorBox.hidden = false;
+                    reset();
+                };
+
+                // O código (callback do login) e o número escolhido (evento da janela)
+                // chegam separados, em qualquer ordem: envia quando os dois estiverem aqui.
+                const submit = async () => {
+                    if (sending || ! session || ! code) {
+                        return;
+                    }
+
+                    clearTimeout(waitTimer);
+                    sending = true;
+                    button.textContent = 'Conferindo com a Meta…';
+
+                    try {
+                        const response = await fetch(endpoint, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+                            body: JSON.stringify({ code, ...session }),
+                        });
+                        const body = await response.json().catch(() => ({}));
+
+                        if (response.ok && body.redirect) {
+                            window.location.assign(body.redirect);
+
+                            return;
+                        }
+
+                        const firstError = body.errors ? Object.values(body.errors)[0]?.[0] : null;
+                        fail(body.message && ! firstError ? body.message : (firstError || 'Não deu para conectar. Tente de novo.'));
+                    } catch {
+                        fail('Sem conexão com o Agenda Iwori. Confira a internet e tente de novo.');
+                    }
+                };
+
+                window.addEventListener('message', (event) => {
+                    if (! event.origin.endsWith('facebook.com')) {
+                        return;
+                    }
+
+                    let data;
+                    try {
+                        data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+                    } catch {
+                        return;
+                    }
+
+                    if (! data || data.type !== 'WA_EMBEDDED_SIGNUP') {
+                        return;
+                    }
+
+                    const info = data.data || {};
+
+                    if (data.event === 'FINISH' || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
+                        session = {
+                            phone_number_id: info.phone_number_id || '',
+                            // Versão 5: messaging_account_ids substitui o waba_id.
+                            waba_id: (info.messaging_account_ids || [])[0] || info.waba_id || '',
+                            coexistence: data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING' || info.is_on_biz_app === true,
+                        };
+                        submit();
+                    } else if (data.event === 'CANCEL') {
+                        fail('A conexão foi interrompida antes do fim. Clique de novo para continuar.');
+                    } else if (data.event === 'ERROR') {
+                        fail('A Meta informou um erro: ' + (info.error_message || 'tente de novo em alguns minutos.'));
+                    }
+                });
+
+                window.fbAsyncInit = () => {
+                    // Sem eventos de uso para a Meta (minimização): o SDK só abre a janela de login.
+                    FB.init({ appId: @json($meta['appId']), autoLogAppEvents: false, xfbml: false, version: @json($meta['version']) });
+                };
+
+                button.addEventListener('click', () => {
+                    if (typeof FB === 'undefined') {
+                        fail('A janela da Meta não carregou. Recarregue a página e tente de novo (bloqueadores de anúncio podem impedir).');
+
+                        return;
+                    }
+
+                    errorBox.hidden = true;
+                    session = null;
+                    code = null;
+                    sending = false;
+                    button.disabled = true;
+                    button.textContent = 'Continue na janela da Meta…';
+
+                    FB.login((response) => {
+                        if (response.authResponse && response.authResponse.code) {
+                            code = response.authResponse.code;
+                            submit();
+                            // Sem o número escolhido em alguns segundos, algo deu errado na janela.
+                            waitTimer = setTimeout(() => {
+                                if (! session) {
+                                    fail('A Meta não informou o número escolhido. Clique de novo para continuar.');
+                                }
+                            }, 15000);
+                        } else if (! sending) {
+                            fail('A conexão foi cancelada. Clique de novo quando quiser continuar.');
+                        }
+                    }, {
+                        config_id: @json($meta['configId']),
+                        response_type: 'code',
+                        override_default_response_type: true,
+                        extras: { setup: {}, version: 'v5' },
+                    });
+                });
+            })();
+        </script>
+        <script async defer crossorigin="anonymous" src="https://connect.facebook.net/pt_BR/sdk.js"></script>
+    @endif
+
+    {{-- Respostas recebidas (número usado só pela API) --}}
+    @if ($connection === App\Enums\WhatsappConnection::Meta || $replies->isNotEmpty())
+        <section id="respostas" class="bg-white rounded-2xl border border-line p-6 sm:p-8 scroll-mt-6" aria-labelledby="respostas_titulo">
+            <h2 id="respostas_titulo" class="text-lg font-semibold tracking-tight text-ink">Respostas recebidas</h2>
+            <p class="text-sm text-muted mt-1">As 10 mais recentes. A conversa completa de cada cliente fica na ficha dele.</p>
+
+            @if ($replies->isEmpty())
+                <p class="mt-4 text-sm text-muted">Nenhuma resposta ainda.</p>
+            @else
+                <ul class="mt-4 divide-y divide-line">
+                    @foreach ($replies as $reply)
+                        <li class="py-3">
+                            <p class="text-sm font-medium text-ink">
+                                @if ($reply->client)
+                                    <a href="{{ route('clients.show', $reply->client) }}#whatsapp" class="text-brand hover:underline">{{ $reply->client->name }}</a>
+                                @else
+                                    +{{ $reply->contact_phone }} <span class="font-normal text-muted">(não está entre os seus clientes)</span>
+                                @endif
+                                <span class="font-normal text-muted tabular-nums">· {{ $reply->created_at->format('d/m/Y H:i') }}</span>
+                            </p>
+                            <p class="text-sm text-muted mt-0.5 break-words">{{ $reply->body ?? '['.$reply->typeLabel().']' }}</p>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    @endif
+
+    {{-- Conexão manual --}}
+    @if ($embeddedSignup)
+        <details class="group space-y-6" @if ($connection === App\Enums\WhatsappConnection::Manual || $errors->any()) open @endif>
+            <summary class="cursor-pointer list-none text-sm font-medium text-brand hover:underline">
+                Conexão manual (avançado): IDs e token de um app da Meta seu
+            </summary>
+            <div class="mt-6 space-y-6">
+                @include('whatsapp._manual')
+            </div>
+        </details>
+    @else
+        @include('whatsapp._manual')
+    @endif
 </div>
 @endsection

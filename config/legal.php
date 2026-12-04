@@ -14,9 +14,9 @@ return [
     |
     */
 
-    'version' => '2026-11-28',
+    'version' => '2026-12-04',
 
-    'updated_at' => '28/11/2026',
+    'updated_at' => '04/12/2026',
 
     /*
     |--------------------------------------------------------------------------
@@ -56,12 +56,16 @@ return [
     | 6 meses são o prazo de guarda dos registros de acesso do Marco Civil da
     | Internet (art. 15); não diminua sem falar com o jurídico.
     |
+    | whatsapp_messages_months: cobranças enviadas por WhatsApp (com a
+    | situação da entrega) e respostas dos clientes (WhatsappMessage).
+    |
     */
 
     'retention' => [
         'removed_clients_days' => (int) env('LGPD_REMOVED_CLIENT_RETENTION_DAYS', 1825),
         'failed_jobs_hours' => (int) env('LGPD_FAILED_JOBS_RETENTION_HOURS', 168),
         'activity_log_months' => 6,
+        'whatsapp_messages_months' => (int) env('LGPD_WHATSAPP_MESSAGES_RETENTION_MONTHS', 12),
     ],
 
 ];

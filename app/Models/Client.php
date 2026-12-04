@@ -99,6 +99,14 @@ class Client extends Model
     }
 
     /**
+     * Mensagens de WhatsApp com o cliente (cobranças enviadas e respostas).
+     */
+    public function whatsappMessages(): HasMany
+    {
+        return $this->hasMany(WhatsappMessage::class);
+    }
+
+    /**
      * Apenas clientes ativos.
      */
     public function scopeActive(Builder $query): Builder
@@ -177,6 +185,36 @@ class Client extends Model
         return str_starts_with($digits, '55') && strlen($digits) >= 12
             ? $digits
             : '55'.$digits;
+    }
+
+    /**
+     * O número que a Meta informa (wa_id, só dígitos com DDI) é o celular do
+     * cliente? Celulares brasileiros cadastrados no WhatsApp antes do nono
+     * dígito chegam sem ele (55 + DDD + 8 dígitos).
+     */
+    public function matchesWhatsapp(string $waId): bool
+    {
+        $mine = $this->whatsappNumber();
+        $theirs = preg_replace('/\D+/', '', $waId);
+
+        if ($mine === null || $theirs === '') {
+            return false;
+        }
+
+        if ($mine === $theirs) {
+            return true;
+        }
+
+        if (! str_starts_with($mine, '55') || ! str_starts_with($theirs, '55')) {
+            return false;
+        }
+
+        [$long, $short] = strlen($mine) > strlen($theirs) ? [$mine, $theirs] : [$theirs, $mine];
+
+        // 55 + DDD + 9 + 8 dígitos  ×  55 + DDD + 8 dígitos
+        return strlen($long) === 13 && strlen($short) === 12
+            && $long[4] === '9'
+            && substr($long, 0, 4).substr($long, 5) === $short;
     }
 
     /**

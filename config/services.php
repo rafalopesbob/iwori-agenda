@@ -53,6 +53,16 @@ return [
         // A Meta desliga cada versão da Graph API cerca de dois anos depois
         // da seguinte: atualize aqui quando ela anunciar o fim da versão em uso.
         'api_version' => env('WHATSAPP_API_VERSION', 'v25.0'),
+
+        // Botão "Conectar com a Meta" (Embedded Signup), com o app do Iwori
+        // como Tech Provider. Sem os três, a tela só oferece a conexão manual.
+        'app_id' => env('META_APP_ID'),
+        'app_secret' => env('META_APP_SECRET'),
+        'config_id' => env('META_CONFIG_ID'),
+
+        // Avisos da Meta (webhook) em /webhooks/whatsapp: a Meta repete este
+        // token ao cadastrar o endereço, e assina cada aviso com o app_secret.
+        'webhook_verify_token' => env('WHATSAPP_WEBHOOK_VERIFY_TOKEN'),
     ],
 
 ];

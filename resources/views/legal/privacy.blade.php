@@ -14,6 +14,7 @@
             ? $retentionYears.' '.($retentionYears === 1 ? 'ano' : 'anos')
             : $retentionDays.' dias');
     $failedJobsDays = max(1, intdiv((int) config('legal.retention.failed_jobs_hours'), 24));
+    $whatsappMonths = (int) config('legal.retention.whatsapp_messages_months');
 @endphp
 
 <p>
@@ -52,6 +53,9 @@
     <li>Se o cliente for menor de idade, essa informação e o nome do responsável legal.</li>
     <li>Agenda: data, horário, duração, valor e situação de cada sessão (realizada, falta ou cancelada).</li>
     <li>Cobranças: período, valor, situação, data do pagamento e o comprovante, se você anexar.</li>
+    <li>WhatsApp: as cobranças enviadas pelo envio automático e a situação da entrega (enviada, entregue, lida ou com
+        falha). Se o número conectado for usado só pelo envio automático, também as respostas que o cliente manda para
+        ele, com o texto guardado criptografado; fotos, áudios e arquivos não são baixados.</li>
     <li>Anotações sobre o cliente, as sessões e os pagamentos, guardadas criptografadas.</li>
 </ul>
 <p>
@@ -90,7 +94,7 @@
             <tr><td>Cloudflare R2</td><td>Armazenamento de arquivos</td><td>Fotos de perfil e comprovantes</td><td>Rede global da Cloudflare</td></tr>
             <tr><td>Brevo</td><td>Envio de e-mails</td><td>Nome e e-mail de quem recebe e o conteúdo da mensagem, como datas e valores das sessões</td><td>França (União Europeia)</td></tr>
             <tr><td>Google</td><td>Login com Google e Google Agenda, só se você usar</td><td>No Google Agenda: primeiro nome e inicial do sobrenome do cliente, data e horário da sessão, numa agenda própria (“Agenda Iwori”). O Iwori não acessa as suas outras agendas</td><td>EUA</td></tr>
-            <tr><td>Meta (WhatsApp)</td><td>Envio automático de cobranças pelo seu número, só se você conectar</td><td>Celular e nome do cliente, valor e período da cobrança</td><td>EUA</td></tr>
+            <tr><td>Meta (WhatsApp)</td><td>Envio automático de cobranças pelo seu número, só se você conectar, e os avisos de entrega e das respostas</td><td>Celular e nome do cliente, valor e período da cobrança</td><td>EUA</td></tr>
             <tr><td>Have I Been Pwned</td><td>Conferir se uma senha nova já vazou</td><td>Só os 5 primeiros caracteres de um resumo (hash) da senha, sem nenhum dado pessoal</td><td>Global</td></tr>
         </tbody>
     </table>
@@ -98,6 +102,12 @@
 <p>
     No envio automático por WhatsApp, a mensagem sai da sua própria conta na Meta, sob os termos que você aceitou com
     ela. Os botões “WhatsApp” do app só abrem a conversa no seu celular: quem envia é você.
+</p>
+<p>
+    Se você conectar pelo botão “Conectar com a Meta”, o Iwori acessa a sua conta do WhatsApp Business como provedor de
+    tecnologia da Meta, só para enviar as cobranças, criar o modelo de mensagem e receber os avisos de entrega e as
+    respostas. Se o número continuar no app WhatsApp Business do seu celular, as suas conversas ficam lá: o Iwori não
+    guarda as mensagens que você troca pelo app.
 </p>
 <p>Também podemos compartilhar dados quando a lei ou uma ordem judicial exigir.</p>
 
@@ -111,18 +121,21 @@
 <h2>6. Cookies</h2>
 <p>
     Usamos só cookies essenciais: o de sessão, que mantém você conectado, e o de proteção contra formulários falsos
-    (XSRF). Não há cookies de publicidade nem de análise de comportamento, e as páginas não carregam scripts de terceiros.
+    (XSRF). Não há cookies de publicidade nem de análise de comportamento, e as páginas não carregam scripts de terceiros,
+    com uma exceção: na tela WhatsApp, o botão “Conectar com a Meta” carrega o script da Meta (Facebook), que abre a
+    janela de login dela e segue a política de privacidade da Meta.
 </p>
 
 <h2>7. Segurança</h2>
 <ul>
     <li>Conexão HTTPS no app e conexão criptografada com o banco de dados.</li>
-    <li>Anotações, observações de pagamento e as chaves do Google e do WhatsApp guardadas criptografadas; senhas só como hash.</li>
+    <li>Anotações, observações de pagamento, respostas recebidas pelo WhatsApp e as chaves do Google e do WhatsApp
+        guardadas criptografadas; senhas só como hash.</li>
     <li>Cada profissional acessa apenas os próprios clientes.</li>
     <li>Fotos e comprovantes em armazenamento privado, entregues só a quem é dono deles.</li>
     <li>Mensagens na fila de envio guardadas criptografadas.</li>
     <li>Registro dos acessos e das operações com dados pessoais, que você acompanha em Meu perfil → Atividade da conta.</li>
-    <li>Senha forte obrigatória e limite de tentativas de login.</li>
+    <li>Senha de pelo menos 10 caracteres, recusa de senhas que já vazaram e limite de tentativas de login.</li>
 </ul>
 <p>
     Nenhum sistema é totalmente seguro. Se um incidente puder trazer risco ou dano relevante, avisamos você e a ANPD,
@@ -146,6 +159,8 @@
         banco de dados são substituídas no ciclo normal do fornecedor.</li>
     <li><strong>Registros de acesso e de atividade:</strong> 6 meses, inclusive depois da exclusão da conta, como exige o
         Marco Civil da Internet (art. 15). Depois, são apagados automaticamente.</li>
+    <li><strong>Mensagens de WhatsApp</strong> (cobranças enviadas e respostas): {{ $whatsappMonths }}
+        {{ $whatsappMonths === 1 ? 'mês' : 'meses' }}, ou menos, se o cliente for excluído antes.</li>
     <li><strong>Mensagens que falharam na fila de envio:</strong> {{ $failedJobsDays }} {{ $failedJobsDays === 1 ? 'dia' : 'dias' }}.</li>
     <li><strong>Links de redefinição de senha:</strong> valem 60 minutos e são apagados todos os dias.</li>
 </ul>

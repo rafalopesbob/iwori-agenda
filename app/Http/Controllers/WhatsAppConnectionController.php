@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\WhatsappConnection;
+use App\Models\WhatsappMessage;
 use App\Services\WhatsAppConnectionException;
 use App\Services\WhatsAppService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -24,16 +27,97 @@ class WhatsAppConnectionController extends Controller
     public function edit(Request $request): View
     {
         $user = $request->user();
+        $connection = $user->whatsappConnection();
 
         return view('whatsapp.edit', [
             'user' => $user,
             'enabled' => $this->whatsapp->isEnabled(),
             'connected' => $this->whatsapp->isConfiguredFor($user),
+            'connection' => $connection,
             // Consulta a Meta só quando há conexão; falha vira "não deu para consultar".
             'templateStatus' => $this->whatsapp->templateStatus($user),
-            'defaultTemplate' => WhatsAppService::DEFAULT_TEMPLATE,
-            'defaultTemplateBody' => WhatsAppService::DEFAULT_TEMPLATE_BODY,
+            'defaultTemplate' => WhatsAppService::defaultTemplateFor($connection),
+            'defaultTemplateBody' => WhatsAppService::defaultTemplateBodyFor($connection),
+            'manualTemplate' => WhatsAppService::DEFAULT_TEMPLATE,
+            'manualTemplateBody' => WhatsAppService::DEFAULT_TEMPLATE_BODY,
+            'embeddedSignup' => $this->whatsapp->isEmbeddedSignupAvailable(),
+            'meta' => [
+                'appId' => config('services.whatsapp.app_id'),
+                'configId' => config('services.whatsapp.config_id'),
+                'version' => config('services.whatsapp.api_version'),
+            ],
+            // Número só da API: as respostas chegam só aqui (na coexistência, no celular).
+            'replies' => $connection !== null && $connection !== WhatsappConnection::Coexistence
+                ? $user->whatsappMessages()->where('direction', WhatsappMessage::IN)->with('client')->latest()->limit(10)->get()
+                : collect(),
         ]);
+    }
+
+    /**
+     * Fim da janela "Conectar com a Meta": troca o código pelo acesso à conta
+     * do profissional, inscreve o Iwori nos avisos da conta, registra o
+     * número (fora da coexistência) e cria o modelo de cobrança.
+     */
+    public function embedded(Request $request): JsonResponse
+    {
+        abort_unless($this->whatsapp->isEmbeddedSignupAvailable(), 404);
+
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:2000'],
+            'phone_number_id' => ['required', 'string', 'regex:/^\d{5,30}$/'],
+            'waba_id' => ['required', 'string', 'regex:/^\d{5,30}$/'],
+            'coexistence' => ['required', 'boolean'],
+        ], [
+            'phone_number_id.required' => 'A Meta não informou o número escolhido. Tente conectar de novo.',
+            'waba_id.required' => 'A Meta não informou a conta do WhatsApp. Tente conectar de novo.',
+        ]);
+
+        $user = $request->user();
+        $coexistence = (bool) $validated['coexistence'];
+        $pin = null;
+
+        try {
+            $token = $this->whatsapp->exchangeCode($validated['code']);
+            $this->whatsapp->subscribeApp($validated['waba_id'], $token);
+
+            if ($coexistence) {
+                // Melhor esforço: sem a sincronização, a Meta desfaz a conexão em
+                // 24 horas, e o profissional vê isso aqui e conecta de novo.
+                rescue(fn () => $this->whatsapp->requestCoexistenceSync($validated['phone_number_id'], $token));
+            } else {
+                $pin = (string) random_int(100000, 999999);
+                $this->whatsapp->registerPhone($validated['phone_number_id'], $token, $pin);
+            }
+
+            $number = $this->whatsapp->verify($validated['phone_number_id'], $token);
+        } catch (WhatsAppConnectionException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        $user->forceFill([
+            'whatsapp_phone_number_id' => $validated['phone_number_id'],
+            'whatsapp_business_account_id' => $validated['waba_id'],
+            'whatsapp_token' => $token,
+            'whatsapp_display_phone' => $number['display_phone'],
+            'whatsapp_verified_name' => $number['verified_name'],
+            'whatsapp_template' => null,
+            'whatsapp_connection' => $coexistence ? WhatsappConnection::Coexistence : WhatsappConnection::Meta,
+            'whatsapp_pin' => $pin,
+            'whatsapp_connected_at' => now(),
+        ])->save();
+
+        // O modelo já sai para aprovação. Se a Meta recusar (ou ele já existir),
+        // a tela mostra a situação e o botão para tentar de novo.
+        $templateSent = rescue(function () use ($user) {
+            $this->whatsapp->createChargeTemplate($user);
+
+            return true;
+        }, false, report: false);
+
+        session()->flash('status', 'WhatsApp conectado: as cobranças automáticas vão sair do número '.$number['display_phone'].'.'
+            .($templateSent ? ' O modelo de cobrança foi enviado para aprovação da Meta.' : ''));
+
+        return response()->json(['redirect' => route('whatsapp.edit')]);
     }
 
     /**
@@ -76,6 +160,8 @@ class WhatsAppConnectionController extends Controller
             'whatsapp_display_phone' => $number['display_phone'],
             'whatsapp_verified_name' => $number['verified_name'],
             'whatsapp_template' => ($validated['whatsapp_template'] ?? null) ?: null,
+            'whatsapp_connection' => WhatsappConnection::Manual,
+            'whatsapp_pin' => null,
             'whatsapp_connected_at' => now(),
         ])->save();
 
@@ -88,15 +174,7 @@ class WhatsAppConnectionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        $request->user()->forceFill([
-            'whatsapp_phone_number_id' => null,
-            'whatsapp_business_account_id' => null,
-            'whatsapp_token' => null,
-            'whatsapp_display_phone' => null,
-            'whatsapp_verified_name' => null,
-            'whatsapp_template' => null,
-            'whatsapp_connected_at' => null,
-        ])->save();
+        $request->user()->disconnectWhatsapp();
 
         return redirect()->route('whatsapp.edit')
             ->with('status', 'WhatsApp desconectado. As cobranças automáticas voltam a ir por e-mail; os botões “WhatsApp” continuam funcionando.');

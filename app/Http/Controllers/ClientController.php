@@ -120,6 +120,12 @@ class ClientController extends Controller
             ->withQueryString()
             ->fragment('cobrancas');
 
+        // Cobranças enviadas por WhatsApp (com a situação da entrega) e respostas.
+        $whatsappMessages = $client->whatsappMessages()
+            ->latest()
+            ->limit(20)
+            ->get();
+
         return view('clients.show', [
             'client' => $client,
             'summary' => $history->summary($client),
@@ -127,6 +133,7 @@ class ClientController extends Controller
             'sessions' => $sessions,
             'sessionStatus' => $sessionStatus,
             'charges' => $charges,
+            'whatsappMessages' => $whatsappMessages,
         ]);
     }
 

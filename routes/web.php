@@ -20,6 +20,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\WhatsAppConnectionController;
 use App\Http\Controllers\WhatsAppMessageController;
 use App\Http\Controllers\WhatsappOptOutController;
+use App\Http\Controllers\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -36,6 +37,12 @@ Route::middleware(['signed', 'throttle:20,1'])->group(function () {
     Route::get('/whatsapp/sair/{client}', [WhatsappOptOutController::class, 'show'])->name('whatsapp.optout')->withTrashed();
     Route::post('/whatsapp/sair/{client}', [WhatsappOptOutController::class, 'store'])->name('whatsapp.optout.store')->withTrashed();
 });
+
+// Avisos da Meta sobre o WhatsApp dos profissionais conectados pelo botão
+// "Conectar com a Meta": situação dos envios, respostas e mudanças na conta.
+// Sem login e sem CSRF (bootstrap/app.php): a assinatura da Meta é conferida.
+Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('webhooks.whatsapp.verify');
+Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'handle'])->name('webhooks.whatsapp');
 
 Route::middleware('guest')->group(function () {
     // No ambiente de demonstração ninguém cria conta: todos usam a conta demo.
@@ -114,6 +121,8 @@ Route::middleware(['auth', 'auth.session', 'terms'])->group(function () {
         Route::put('/whatsapp', [WhatsAppConnectionController::class, 'update'])->name('whatsapp.update');
         Route::delete('/whatsapp', [WhatsAppConnectionController::class, 'destroy'])->name('whatsapp.destroy');
         Route::post('/whatsapp/modelo', [WhatsAppConnectionController::class, 'template'])->name('whatsapp.template');
+        // Fim da janela "Conectar com a Meta" (Embedded Signup).
+        Route::post('/whatsapp/meta', [WhatsAppConnectionController::class, 'embedded'])->name('whatsapp.embedded');
     });
 
     Route::resource('clients', ClientController::class);

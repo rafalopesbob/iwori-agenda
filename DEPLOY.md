@@ -181,7 +181,11 @@ Sem o R2, coloque `UPLOADS_DISK=local` no Render. O app funciona, mas fotos e co
 
 - **Google Agenda:** veja o passo a passo completo em [4.6.1](#461-google-agenda).
 - **Login com Google:** usa o mesmo client OAuth da Agenda; veja [4.6.2](#462-login-com-google).
-- **WhatsApp:** nada a configurar no servidor. Cada profissional conecta o **próprio número** na tela **WhatsApp** do app (ID do número, ID da conta do WhatsApp Business e token da Meta, com passo a passo na própria tela); o token fica criptografado no cadastro dele, com o `APP_KEY`. As cobranças automáticas saem do número de quem cobra, para os clientes com celular válido e autorização marcada no cadastro. Se a Meta falhar, a mensagem é refeita sozinha até 3 vezes, sem reenviar o e-mail. Para o mesmo número continuar no app do WhatsApp (coexistência), será preciso o cadastro do Iwori como *Tech Provider* na Meta e o botão oficial de conexão (ainda não feito).
+- **WhatsApp:** cada profissional conecta o **próprio número** na tela **WhatsApp** do app, e as cobranças automáticas saem dele, para os clientes com celular válido e autorização marcada no cadastro. Se a Meta falhar, a mensagem é refeita sozinha até 3 vezes, sem reenviar o e-mail. Há dois jeitos de conectar:
+  - **manual**, sem nada no servidor: o profissional informa o ID do número, o ID da conta do WhatsApp Business e o token de um app da Meta dele (passo a passo na própria tela). O número sai do app do WhatsApp do celular;
+  - **botão "Conectar com a Meta"**, com o Iwori como *Tech Provider*: um clique, e o número pode continuar no app WhatsApp Business (coexistência). Exige configurar o app do Iwori na Meta e o webhook; veja [4.6.3](#463-whatsapp-botão-conectar-com-a-meta).
+
+  Os tokens ficam criptografados no cadastro do profissional, com o `APP_KEY`.
 
 #### 4.6.1 Google Agenda
 
@@ -240,6 +244,43 @@ Com `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` preenchidos, aparecem os botões
 - conta já vinculada: entra direto, mesmo que o e-mail da conta Google tenha mudado.
 
 A migration `2026_11_09_120000_add_google_id_to_users_table` cria a coluna `google_id` e deixa a senha opcional. Ela roda no deploy junto com as demais (`RUN_MIGRATIONS=1`).
+
+#### 4.6.3 WhatsApp: botão "Conectar com a Meta"
+
+O botão usa o *Embedded Signup* (versão 5) da Meta, com o app do Iwori como *Tech Provider*. O profissional entra com o Facebook numa janela da Meta e escolhe o número; o Iwori recebe o acesso, inscreve-se nos avisos da conta (webhook), registra o número (se for novo) e envia o modelo de cobrança para aprovação. Com o número do app WhatsApp Business (coexistência), ele continua no celular, e o modelo padrão passa a ser o `cobranca_iwori_resposta`, que convida o cliente a responder.
+
+**No app do Iwori em [developers.facebook.com/apps](https://developers.facebook.com/apps)** (o nome aparece para os profissionais e não pode ter "WhatsApp"):
+
+1. **Casos de uso → Conectar no WhatsApp → Personalizar**: aceite os termos de *Tech Provider* em **Torne-se um Provedor de Tecnologia**.
+2. **Adicionar produto → Login do Facebook para Empresas → Configurações**:
+   - ligue *Login no OAuth do cliente*, *Login no OAuth da Web*, *Forçar HTTPS* e *Login com o SDK do JavaScript*;
+   - em **Domínios permitidos para o SDK do JavaScript**, adicione `https://<sua-url>.onrender.com`.
+3. **Login do Facebook para Empresas → Configurações → Criar configuração**: use o modelo *WhatsApp Embedded Signup Configuration With 60 Expiration Token* (ou a variação de login *WhatsApp Embedded Signup*). Se a tela oferecer a validade do token, escolha **Nunca**: com validade de 60 dias, o envio para de funcionar quando o token vence e o profissional precisa conectar de novo. Copie o **ID da configuração** para `META_CONFIG_ID`.
+4. **Configurações do app → Básico**: copie o **ID do app** para `META_APP_ID` e a **Chave secreta do app** para `META_APP_SECRET` (**segredo**). Preencha também o ícone, a categoria e a URL da Política de Privacidade (`https://<sua-url>.onrender.com/privacidade`).
+5. **WhatsApp → Configuração → Webhook**:
+   - URL de callback: `https://<sua-url>.onrender.com/webhooks/whatsapp`;
+   - token de verificação: o mesmo valor de `WHATSAPP_WEBHOOK_VERIFY_TOKEN` (invente um texto longo e aleatório; **segredo**);
+   - assine os campos **messages** e **account_update**. Os campos de histórico e ecos do app WhatsApp Business (`history`, `smb_app_state_sync`, `smb_message_echoes`) ficam **desligados**: o Iwori não guarda as conversas da coexistência.
+
+   O app precisa estar no ar com as variáveis abaixo antes de salvar o webhook, porque a Meta confere a URL na hora.
+
+**No Render** (serviço de produção, não na demo), em **Environment**: `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID` e `WHATSAPP_WEBHOOK_VERIFY_TOKEN`. Sem os três primeiros, a tela WhatsApp mostra só a conexão manual. Na demo tudo isso fica desligado.
+
+**Até a Meta aprovar**, o botão funciona só para quem tem papel no app (administradores, desenvolvedores e testadores, em **Funções do app**), com limite de 10 contas novas a cada 7 dias. Para liberar a todos:
+
+1. **Verificação da empresa** no portfólio do Iwori (Central de Segurança do Gerenciador de Negócios): nome, endereço, telefone, e-mail, site e documentos da empresa (CNPJ).
+2. **Análise do app** pedindo acesso avançado a `whatsapp_business_messaging` e `whatsapp_business_management`, com dois vídeos: uma cobrança enviada pelo Iwori chegando no WhatsApp e o modelo de cobrança sendo criado pelo Iwori.
+3. **Verificação de acesso** de *Tech Provider*. Depois dela, o limite sobe para 200 contas novas a cada 7 dias.
+
+**O que o webhook faz** ([WhatsAppWebhookHandler](app/Services/WhatsAppWebhookHandler.php)):
+- atualiza a situação de cada cobrança enviada (enviada, entregue, lida, falhou), que aparece na ficha do cliente;
+- nos números só da API, guarda o texto das respostas dos clientes (criptografado), mostra na ficha do cliente e em **WhatsApp → Respostas recebidas** e avisa o profissional por e-mail, sem o texto, no máximo uma vez a cada 30 minutos por cliente. Fotos, áudios e arquivos não são baixados;
+- na coexistência, não guarda as respostas: o profissional já as recebe no celular;
+- se o profissional desconectar o Iwori na Meta (`PARTNER_REMOVED`, `PARTNER_APP_UNINSTALLED`) ou a conta for apagada (`ACCOUNT_DELETED`), a conexão é desfeita no Iwori.
+
+Cada aviso é conferido pela assinatura da Meta (`X-Hub-Signature-256`, com a chave secreta do app). A rota fica fora do CSRF.
+
+**Pagamento:** quem paga a Meta pelas mensagens é o profissional, com um cartão na conta do WhatsApp dele (exigência da Meta para clientes de *Tech Provider*). As mensagens que ele manda pelo celular continuam grátis.
 
 ### 4.7 Acordar o app para a cobrança diária
 

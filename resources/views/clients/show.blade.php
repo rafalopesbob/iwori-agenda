@@ -310,6 +310,35 @@
         </div>
     </section>
 
+    {{-- WhatsApp: cobranças enviadas pelo envio automático e respostas recebidas --}}
+    @if ($whatsappMessages->isNotEmpty())
+        <section id="whatsapp" class="mt-8 scroll-mt-6" aria-labelledby="whatsapp_titulo">
+            <h2 id="whatsapp_titulo" class="text-lg font-semibold tracking-tight text-ink mb-1">WhatsApp</h2>
+            <p class="text-sm text-muted mb-4">As 20 mensagens mais recentes do envio automático com {{ $client->name }}.</p>
+
+            <ul class="bg-white rounded-2xl border border-line divide-y divide-line">
+                @foreach ($whatsappMessages as $message)
+                    <li class="px-5 py-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-[13px] text-muted tabular-nums">
+                                {{ $message->created_at->format('d/m/Y H:i') }} ·
+                                {{ $message->isIncoming() ? 'Resposta de '.$client->name : 'Cobrança enviada' }}
+                            </p>
+                            @if ($message->isIncoming())
+                                <p class="text-sm text-ink mt-0.5 break-words whitespace-pre-line">{{ $message->body ?? '['.$message->typeLabel().']' }}</p>
+                            @elseif ($message->error)
+                                <p class="text-[13px] text-danger-ink mt-0.5">{{ $message->error }}</p>
+                            @endif
+                        </div>
+                        @unless ($message->isIncoming())
+                            <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold {{ $message->statusClasses() }}">{{ $message->statusLabel() }}</span>
+                        @endunless
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
     {{-- LGPD: pedidos do próprio cliente sobre os dados dele (art. 18) --}}
     <section class="mt-8 rounded-2xl border border-line bg-white p-6 sm:p-8" aria-labelledby="dados_titulo">
         <h2 id="dados_titulo" class="text-lg font-semibold tracking-tight text-ink">Dados do cliente</h2>
