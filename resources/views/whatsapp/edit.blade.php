@@ -104,7 +104,7 @@
                         <p class="mt-4 rounded-xl px-4 py-3 text-sm {{ $expiringSoon ? 'bg-warn-tint text-warn-ink' : 'bg-canvas text-muted' }}">
                             A Meta dá este acesso com prazo: ele vence em
                             <strong class="font-semibold">{{ $user->whatsapp_token_expires_at->timezone('America/Sao_Paulo')->format('d/m/Y') }}</strong>.
-                            Antes disso, clique em “Conectar de novo com a Meta” abaixo (o número continua o mesmo).
+                            Antes disso, conecte de novo pelo botão abaixo, com o mesmo número.
                             Você recebe um lembrete por e-mail {{ App\Console\Commands\RemindWhatsappExpiry::DAYS_BEFORE }} dias antes.
                         </p>
                     @endif
@@ -142,42 +142,61 @@
                 Uma janela da Meta abre: entre com o seu Facebook, escolha a empresa e o número. O Agenda Iwori faz o
                 resto sozinho e já envia o modelo de cobrança para aprovação.
             </p>
-            <ul class="mt-3 space-y-1.5 text-sm text-ink list-disc pl-5 marker:text-muted">
-                <li>
-                    <strong class="font-semibold">Usa o app WhatsApp Business?</strong> Escolha o número dele: ele continua
-                    funcionando no celular, e as respostas dos clientes chegam lá. A Meta pede para confirmar no app com um
-                    QR code (app atualizado).
-                </li>
-                <li>
-                    <strong class="font-semibold">Número novo?</strong> Ele fica só com o envio automático, e as respostas
-                    aparecem aqui no Agenda Iwori.
-                </li>
-            </ul>
 
-            <div class="mt-5 flex flex-wrap items-center gap-3">
-                <button type="button" id="meta-connect" @disabled(! $enabled)
-                        data-label="{{ $connected ? 'Conectar de novo com a Meta' : 'Conectar com a Meta' }}"
-                        class="inline-flex items-center justify-center min-h-11 px-5 rounded-xl bg-brand hover:bg-brand-dark text-white text-sm font-semibold transition-colors disabled:opacity-60">
-                    {{ $connected ? 'Conectar de novo com a Meta' : 'Conectar com a Meta' }}
-                </button>
+            <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                <div class="rounded-xl border border-line p-4">
+                    <p class="text-sm font-semibold text-ink">Número do app WhatsApp Business</p>
+                    <p class="text-[13px] text-muted mt-1">
+                        Ele continua funcionando no celular, e as respostas dos clientes chegam lá. A Meta pede para
+                        confirmar no app com um QR code (app atualizado).
+                    </p>
+                    <button type="button" data-meta-connect="coexistence" @disabled(! $enabled)
+                            data-label="Conectar o WhatsApp Business"
+                            class="mt-3 inline-flex items-center justify-center min-h-11 px-5 rounded-xl bg-brand hover:bg-brand-dark text-white text-sm font-semibold transition-colors disabled:opacity-60">
+                        Conectar o WhatsApp Business
+                    </button>
+                </div>
+                <div class="rounded-xl border border-line p-4">
+                    <p class="text-sm font-semibold text-ink">Número novo, só para as cobranças</p>
+                    <p class="text-[13px] text-muted mt-1">
+                        Um número que não está em nenhum WhatsApp. Ele fica só com o envio automático, e as respostas
+                        aparecem aqui no Agenda Iwori.
+                    </p>
+                    <button type="button" data-meta-connect="new" @disabled(! $enabled)
+                            data-label="Conectar um número novo"
+                            class="mt-3 inline-flex items-center justify-center min-h-11 px-5 rounded-xl border border-line-strong bg-white hover:bg-canvas text-sm font-semibold text-ink transition-colors disabled:opacity-60">
+                        Conectar um número novo
+                    </button>
+                </div>
             </div>
             <p id="meta-connect-error" role="alert" hidden class="mt-3 rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger-ink"></p>
         </div>
 
         <script>
             (() => {
-                const button = document.getElementById('meta-connect');
+                const buttons = [...document.querySelectorAll('[data-meta-connect]')];
                 const errorBox = document.getElementById('meta-connect-error');
                 const endpoint = @json(route('whatsapp.embedded'));
                 const csrf = document.querySelector('meta[name="csrf-token"]').content;
+                let button = buttons[0];
                 let session = null;
                 let code = null;
                 let sending = false;
                 let waitTimer = null;
 
+                // Parâmetros da janela da Meta como o "Configurador de cadastro
+                // incorporado" do app gera: versão 4 com as informações da sessão
+                // (versão 3), que devolvem o número e a conta escolhidos. Com a
+                // versão 5 a Meta não devolve essas informações para este app.
+                const extrasFor = (mode) => mode === 'coexistence'
+                    ? { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3', version: 'v4' }
+                    : { setup: {}, sessionInfoVersion: '3', version: 'v4' };
+
                 const reset = () => {
-                    button.disabled = false;
-                    button.textContent = button.dataset.label;
+                    buttons.forEach((each) => {
+                        each.disabled = false;
+                        each.textContent = each.dataset.label;
+                    });
                 };
 
                 const fail = (message) => {
@@ -243,11 +262,13 @@
                     if (data.event === 'FINISH' || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') {
                         session = {
                             phone_number_id: info.phone_number_id || '',
-                            // Versão 5: messaging_account_ids substitui o waba_id.
-                            waba_id: (info.messaging_account_ids || [])[0] || info.waba_id || '',
+                            // Versão 5 usa messaging_account_ids no lugar do waba_id.
+                            waba_id: info.waba_id || (info.messaging_account_ids || [])[0] || '',
                             coexistence: data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING' || info.is_on_biz_app === true,
                         };
                         submit();
+                    } else if (data.event === 'FINISH_ONLY_WABA') {
+                        fail('A conta do WhatsApp foi criada, mas nenhum número foi escolhido. Clique de novo e adicione o número.');
                     } else if (data.event === 'CANCEL') {
                         fail('A conexão foi interrompida antes do fim. Clique de novo para continuar.');
                     } else if (data.event === 'ERROR') {
@@ -260,18 +281,19 @@
                     FB.init({ appId: @json($meta['appId']), autoLogAppEvents: false, xfbml: false, version: @json($meta['version']) });
                 };
 
-                button.addEventListener('click', () => {
+                const start = (clicked) => {
                     if (typeof FB === 'undefined') {
                         fail('A janela da Meta não carregou. Recarregue a página e tente de novo (bloqueadores de anúncio podem impedir).');
 
                         return;
                     }
 
+                    button = clicked;
                     errorBox.hidden = true;
                     session = null;
                     code = null;
                     sending = false;
-                    button.disabled = true;
+                    buttons.forEach((each) => { each.disabled = true; });
                     button.textContent = 'Continue na janela da Meta…';
 
                     FB.login((response) => {
@@ -291,9 +313,11 @@
                         config_id: @json($meta['configId']),
                         response_type: 'code',
                         override_default_response_type: true,
-                        extras: { setup: {}, version: 'v5' },
+                        extras: extrasFor(clicked.dataset.metaConnect),
                     });
-                });
+                };
+
+                buttons.forEach((each) => each.addEventListener('click', () => start(each)));
             })();
         </script>
         <script async defer crossorigin="anonymous" src="https://connect.facebook.net/pt_BR/sdk.js"></script>

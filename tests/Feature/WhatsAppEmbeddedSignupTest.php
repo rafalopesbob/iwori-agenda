@@ -85,7 +85,13 @@ class WhatsAppEmbeddedSignupTest extends TestCase
         $response = $this->actingAs($user)->get(route('whatsapp.edit'))->assertOk()
             ->assertSee('Conectar com a Meta')
             ->assertSee('https://connect.facebook.net/pt_BR/sdk.js', false)
-            ->assertSee("version: 'v5'", false)
+            // Como o configurador da Meta gera para o app: versão 4 com as
+            // informações da sessão (que devolvem o número escolhido).
+            ->assertSee("sessionInfoVersion: '3', version: 'v4'", false)
+            ->assertSee("featureType: 'whatsapp_business_app_onboarding'", false)
+            ->assertDontSee("version: 'v5'", false)
+            ->assertSee('Conectar o WhatsApp Business')
+            ->assertSee('Conectar um número novo')
             ->assertSee('555444333222111')
             // A conexão manual continua, recolhida.
             ->assertSee('Conexão manual (avançado)');

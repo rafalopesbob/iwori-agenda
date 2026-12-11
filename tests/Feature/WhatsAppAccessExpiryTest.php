@@ -107,7 +107,7 @@ class WhatsAppAccessExpiryTest extends TestCase
         $this->actingAs($user)->get(route('whatsapp.edit'))
             ->assertSee('vence em')
             ->assertSee($expiresAt->timezone('America/Sao_Paulo')->format('d/m/Y'))
-            ->assertSee('Conectar de novo com a Meta');
+            ->assertSee('conecte de novo pelo botão abaixo');
     }
 
     public function test_lembrete_sai_uma_vez_quando_faltam_poucos_dias(): void
