@@ -255,6 +255,61 @@ class WhatsAppService
     }
 
     /**
+     * Descobre pelo próprio token qual conta do WhatsApp e qual número o
+     * profissional compartilhou com o Iwori. Serve quando a janela da Meta
+     * não devolve essas informações: quem já tinha autorizado o app (ao
+     * reconectar, por exemplo) só confirma o vínculo, sem as etapas.
+     *
+     * Prefere a conta e o número que o profissional já usava; senão, exige
+     * que haja um só de cada, para não conectar o número errado.
+     *
+     * @return array{waba_id: string, phone_number_id: string, registered: bool}
+     *
+     * @throws WhatsAppConnectionException
+     */
+    public function discoverSharedNumber(string $token, ?string $preferredWaba = null, ?string $preferredPhone = null): array
+    {
+        $scopes = $this->call(fn () => Http::acceptJson()->timeout(15)
+            ->get($this->url('debug_token'), [
+                'input_token' => $token,
+                'access_token' => config('services.whatsapp.app_id').'|'.config('services.whatsapp.app_secret'),
+            ]))->json('data.granular_scopes', []);
+
+        $wabaIds = collect($scopes)
+            ->firstWhere('scope', 'whatsapp_business_management')['target_ids'] ?? [];
+        $wabaIds = array_values(array_map('strval', (array) $wabaIds));
+
+        if ($wabaIds === []) {
+            throw new WhatsAppConnectionException('A Meta não informou a conta do WhatsApp compartilhada. Tente conectar de novo e escolha a conta e o número na janela da Meta.');
+        }
+
+        $wabaId = in_array($preferredWaba, $wabaIds, true) ? $preferredWaba : (count($wabaIds) === 1 ? $wabaIds[0] : null);
+
+        if ($wabaId === null) {
+            throw new WhatsAppConnectionException('Há mais de uma conta do WhatsApp compartilhada com o Agenda Iwori. Na Meta, remova o Agenda Iwori das integrações comerciais e conecte de novo escolhendo só a conta certa.');
+        }
+
+        $phones = $this->call(fn () => $this->client($token)
+            ->get($this->url($wabaId.'/phone_numbers'), ['fields' => 'id,display_phone_number,platform_type']))
+            ->json('data', []);
+
+        $phone = collect($phones)->firstWhere('id', $preferredPhone)
+            ?? (count($phones) === 1 ? $phones[0] : null);
+
+        if ($phone === null) {
+            throw new WhatsAppConnectionException($phones === []
+                ? 'A conta do WhatsApp compartilhada ainda não tem número. Conecte de novo e adicione o número na janela da Meta.'
+                : 'A conta do WhatsApp compartilhada tem mais de um número. Conecte de novo e escolha o número na janela da Meta.');
+        }
+
+        return [
+            'waba_id' => $wabaId,
+            'phone_number_id' => (string) $phone['id'],
+            'registered' => ($phone['platform_type'] ?? null) === 'CLOUD_API',
+        ];
+    }
+
+    /**
      * A Meta recusou o token: venceu, foi revogado ou o app perdeu o acesso
      * (OAuthException, código 190, ou HTTP 401). Tentar de novo não adianta.
      */

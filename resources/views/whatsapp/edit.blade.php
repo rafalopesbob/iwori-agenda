@@ -179,6 +179,7 @@
                 const endpoint = @json(route('whatsapp.embedded'));
                 const csrf = document.querySelector('meta[name="csrf-token"]').content;
                 let button = buttons[0];
+                let mode = null;
                 let session = null;
                 let code = null;
                 let sending = false;
@@ -210,9 +211,12 @@
                 };
 
                 // O código (callback do login) e o número escolhido (evento da janela)
-                // chegam separados, em qualquer ordem: envia quando os dois estiverem aqui.
-                const submit = async () => {
-                    if (sending || ! session || ! code) {
+                // chegam separados, em qualquer ordem: envia quando os dois estiverem
+                // aqui. Quem já tinha autorizado o app só confirma o vínculo, e a
+                // janela não manda o número: aí vai só o código, e o servidor
+                // descobre a conta e o número pelo token.
+                const submit = async (withoutSession = false) => {
+                    if (sending || ! code || (! session && ! withoutSession)) {
                         return;
                     }
 
@@ -224,7 +228,7 @@
                         const response = await fetch(endpoint, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
-                            body: JSON.stringify({ code, ...session }),
+                            body: JSON.stringify({ code, mode, ...(session || {}) }),
                         });
                         const body = await response.json().catch(() => ({}));
 
@@ -289,6 +293,7 @@
                     }
 
                     button = clicked;
+                    mode = clicked.dataset.metaConnect;
                     errorBox.hidden = true;
                     session = null;
                     code = null;
@@ -300,12 +305,13 @@
                         if (response.authResponse && response.authResponse.code) {
                             code = response.authResponse.code;
                             submit();
-                            // Sem o número escolhido em alguns segundos, algo deu errado na janela.
+                            // O evento com o número costuma chegar junto; sem ele em
+                            // alguns segundos, segue só com o código (vale 5 minutos).
                             waitTimer = setTimeout(() => {
                                 if (! session) {
-                                    fail('A Meta não informou o número escolhido. Clique de novo para continuar.');
+                                    submit(true);
                                 }
-                            }, 15000);
+                            }, 3000);
                         } else if (! sending) {
                             fail('A conexão foi cancelada. Clique de novo quando quiser continuar.');
                         }

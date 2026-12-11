@@ -64,32 +64,54 @@ class WhatsAppConnectionController extends Controller
 
         $validated = $request->validate([
             'code' => ['required', 'string', 'max:2000'],
-            'phone_number_id' => ['required', 'string', 'regex:/^\d{5,30}$/'],
-            'waba_id' => ['required', 'string', 'regex:/^\d{5,30}$/'],
-            'coexistence' => ['required', 'boolean'],
-        ], [
-            'phone_number_id.required' => 'A Meta não informou o número escolhido. Tente conectar de novo.',
-            'waba_id.required' => 'A Meta não informou a conta do WhatsApp. Tente conectar de novo.',
+            // A janela da Meta pode não devolver a conta e o número: quem já tinha
+            // autorizado o app (ao reconectar, por exemplo) só confirma o vínculo.
+            // Aí o Iwori descobre os dois pelo próprio token.
+            'phone_number_id' => ['nullable', 'string', 'regex:/^\d{5,30}$/'],
+            'waba_id' => ['nullable', 'string', 'regex:/^\d{5,30}$/'],
+            'coexistence' => ['nullable', 'boolean'],
+            // Botão usado: número do app WhatsApp Business ou número novo.
+            'mode' => ['nullable', 'in:coexistence,new'],
         ]);
 
         $user = $request->user();
-        $coexistence = (bool) $validated['coexistence'];
-        $pin = null;
+        $current = $user->whatsappConnection();
 
         try {
             $token = $this->whatsapp->exchangeCode($validated['code']);
-            $this->whatsapp->subscribeApp($validated['waba_id'], $token);
 
-            if ($coexistence) {
-                // Melhor esforço: sem a sincronização, a Meta desfaz a conexão em
-                // 24 horas, e o profissional vê isso aqui e conecta de novo.
-                rescue(fn () => $this->whatsapp->requestCoexistenceSync($validated['phone_number_id'], $token));
+            if (filled($validated['phone_number_id'] ?? null) && filled($validated['waba_id'] ?? null)) {
+                // A janela completa informou tudo.
+                $phoneId = $validated['phone_number_id'];
+                $wabaId = $validated['waba_id'];
+                $coexistence = (bool) ($validated['coexistence'] ?? false);
+                $registered = false;
             } else {
-                $pin = (string) random_int(100000, 999999);
-                $this->whatsapp->registerPhone($validated['phone_number_id'], $token, $pin);
+                $found = $this->whatsapp->discoverSharedNumber($token, $user->whatsapp_business_account_id, $user->whatsapp_phone_number_id);
+                $phoneId = $found['phone_number_id'];
+                $wabaId = $found['waba_id'];
+                $registered = $found['registered'];
+                // Mesmo número de antes: mantém o jeito de conectar. Senão, vale o botão usado.
+                $coexistence = $current?->viaMeta() && $user->whatsapp_phone_number_id === $phoneId
+                    ? $current === WhatsappConnection::Coexistence
+                    : ($validated['mode'] ?? null) === 'coexistence';
             }
 
-            $number = $this->whatsapp->verify($validated['phone_number_id'], $token);
+            $samePhone = $current?->viaMeta() && $user->whatsapp_phone_number_id === $phoneId;
+            $pin = $samePhone ? $user->whatsapp_pin : null;
+
+            $this->whatsapp->subscribeApp($wabaId, $token);
+
+            if ($coexistence && ! $samePhone) {
+                // Melhor esforço: sem a sincronização, a Meta desfaz a conexão em
+                // 24 horas, e o profissional vê isso aqui e conecta de novo.
+                rescue(fn () => $this->whatsapp->requestCoexistenceSync($phoneId, $token));
+            } elseif (! $coexistence && ! $registered && ! $samePhone) {
+                $pin = (string) random_int(100000, 999999);
+                $this->whatsapp->registerPhone($phoneId, $token, $pin);
+            }
+
+            $number = $this->whatsapp->verify($phoneId, $token);
         } catch (WhatsAppConnectionException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -99,12 +121,13 @@ class WhatsAppConnectionController extends Controller
         $expiresAt = rescue(fn () => $this->whatsapp->tokenExpiresAt($token), report: false);
 
         $user->forceFill([
-            'whatsapp_phone_number_id' => $validated['phone_number_id'],
-            'whatsapp_business_account_id' => $validated['waba_id'],
+            'whatsapp_phone_number_id' => $phoneId,
+            'whatsapp_business_account_id' => $wabaId,
             'whatsapp_token' => $token,
             'whatsapp_display_phone' => $number['display_phone'],
             'whatsapp_verified_name' => $number['verified_name'],
-            'whatsapp_template' => null,
+            // Ao reconectar o mesmo número, o modelo escolhido continua.
+            'whatsapp_template' => $samePhone ? $user->whatsapp_template : null,
             'whatsapp_connection' => $coexistence ? WhatsappConnection::Coexistence : WhatsappConnection::Meta,
             'whatsapp_pin' => $pin,
             'whatsapp_connected_at' => now(),

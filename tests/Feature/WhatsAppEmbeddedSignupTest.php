@@ -192,11 +192,125 @@ class WhatsAppEmbeddedSignupTest extends TestCase
         Http::fake();
         $user = User::factory()->create();
 
-        $this->actingAs($user)->postJson(route('whatsapp.embedded'), $this->payload(['waba_id' => '', 'phone_number_id' => 'abc']))
+        $this->actingAs($user)->postJson(route('whatsapp.embedded'), $this->payload(['waba_id' => 'xyz', 'phone_number_id' => 'abc', 'mode' => 'outro']))
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['waba_id', 'phone_number_id']);
+            ->assertJsonValidationErrors(['waba_id', 'phone_number_id', 'mode']);
 
         Http::assertNothingSent();
+    }
+
+    // ── Janela sem o número (app já autorizado, ou reconexão) ─────────
+
+    /**
+     * Meta quando a janela só confirma o vínculo: a conta compartilhada vem
+     * do debug_token e o número da lista de números da conta.
+     *
+     * @param  array<int, string>  $wabaIds
+     */
+    protected function fakeMetaWithoutSession(array $wabaIds = ['666777888999000'], string $platform = 'CLOUD_API'): void
+    {
+        Http::fake([
+            'graph.facebook.com/*/oauth/access_token*' => Http::response(['access_token' => 'EAAG-token-do-negocio-123456']),
+            'graph.facebook.com/*/debug_token*' => Http::response(['data' => [
+                'expires_at' => now()->addDays(60)->timestamp,
+                'granular_scopes' => [
+                    ['scope' => 'whatsapp_business_management', 'target_ids' => $wabaIds],
+                    ['scope' => 'whatsapp_business_messaging', 'target_ids' => $wabaIds],
+                ],
+            ]]),
+            'graph.facebook.com/*/phone_numbers*' => Http::response(['data' => [
+                ['id' => '111222333444555', 'display_phone_number' => '+55 11 98765-4321', 'platform_type' => $platform],
+            ]]),
+            'graph.facebook.com/*/subscribed_apps' => Http::response(['success' => true]),
+            'graph.facebook.com/*/register' => Http::response(['success' => true]),
+            'graph.facebook.com/*/smb_app_data' => Http::response(['request_id' => 'abc']),
+            'graph.facebook.com/*/message_templates*' => Http::response(['id' => '1']),
+            'graph.facebook.com/*' => Http::response(['display_phone_number' => '+55 11 98765-4321', 'verified_name' => 'Consultório Kátia']),
+        ]);
+    }
+
+    public function test_sem_o_numero_na_janela_descobre_a_conta_e_o_numero_pelo_token(): void
+    {
+        $this->configureMeta();
+        $this->fakeMetaWithoutSession();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson(route('whatsapp.embedded'), ['code' => 'codigo', 'mode' => 'new'])->assertOk();
+
+        $user->refresh();
+        $this->assertSame('111222333444555', $user->whatsapp_phone_number_id);
+        $this->assertSame('666777888999000', $user->whatsapp_business_account_id);
+        $this->assertSame(WhatsappConnection::Meta, $user->whatsapp_connection);
+        // Já registrado na Cloud API: não registra de novo.
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/register'));
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/666777888999000/subscribed_apps'));
+    }
+
+    public function test_sem_o_numero_na_janela_registra_o_numero_novo_ainda_fora_da_api(): void
+    {
+        $this->configureMeta();
+        $this->fakeMetaWithoutSession(platform: 'NOT_APPLICABLE');
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson(route('whatsapp.embedded'), ['code' => 'codigo', 'mode' => 'new'])->assertOk();
+
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/111222333444555/register'));
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $user->fresh()->whatsapp_pin);
+    }
+
+    public function test_sem_o_numero_na_janela_o_botao_do_whatsapp_business_vale_como_coexistencia(): void
+    {
+        $this->configureMeta();
+        $this->fakeMetaWithoutSession();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson(route('whatsapp.embedded'), ['code' => 'codigo', 'mode' => 'coexistence'])->assertOk();
+
+        $this->assertSame(WhatsappConnection::Coexistence, $user->fresh()->whatsapp_connection);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/register'));
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/smb_app_data'));
+    }
+
+    public function test_reconectar_o_mesmo_numero_mantem_o_jeito_de_conectar_e_o_modelo(): void
+    {
+        $this->configureMeta();
+        $this->fakeMetaWithoutSession();
+        $user = User::factory()->create();
+        $user->forceFill([
+            'whatsapp_phone_number_id' => '111222333444555',
+            'whatsapp_business_account_id' => '666777888999000',
+            'whatsapp_token' => 'EAAG-token-antigo-vencendo-123',
+            'whatsapp_connection' => WhatsappConnection::Coexistence,
+            'whatsapp_template' => 'cobranca_consultorio',
+            'whatsapp_connected_at' => now()->subDays(55),
+            'whatsapp_token_expires_at' => now()->addDays(5),
+            'whatsapp_expiry_notified_at' => now()->subDay(),
+        ])->save();
+
+        // Botão de "número novo" por engano: o número já conhecido manda.
+        $this->actingAs($user)->postJson(route('whatsapp.embedded'), ['code' => 'codigo', 'mode' => 'new'])->assertOk();
+
+        $user->refresh();
+        $this->assertSame(WhatsappConnection::Coexistence, $user->whatsapp_connection);
+        $this->assertSame('cobranca_consultorio', $user->whatsapp_template);
+        $this->assertSame('EAAG-token-do-negocio-123456', $user->whatsapp_token);
+        $this->assertTrue($user->whatsapp_token_expires_at->gt(now()->addDays(50)));
+        $this->assertNull($user->whatsapp_expiry_notified_at);
+        // Reconexão: nada de registrar o número nem pedir a sincronização de novo.
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '/register') || str_contains($request->url(), '/smb_app_data'));
+    }
+
+    public function test_mais_de_uma_conta_compartilhada_sem_pista_pede_para_escolher(): void
+    {
+        $this->configureMeta();
+        $this->fakeMetaWithoutSession(['111', '222']);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->postJson(route('whatsapp.embedded'), ['code' => 'codigo', 'mode' => 'new'])
+            ->assertStatus(422)
+            ->assertJson(['message' => 'Há mais de uma conta do WhatsApp compartilhada com o Agenda Iwori. Na Meta, remova o Agenda Iwori das integrações comerciais e conecte de novo escolhendo só a conta certa.']);
+
+        $this->assertFalse($user->fresh()->hasWhatsapp());
     }
 
     public function test_desligado_na_demonstracao(): void
