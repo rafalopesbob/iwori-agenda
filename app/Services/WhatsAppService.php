@@ -8,6 +8,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -236,6 +237,31 @@ class WhatsAppService
         }
 
         return $token;
+    }
+
+    /**
+     * Quando o token da conta do profissional vence, pela própria Meta
+     * (debug_token). Null quando não vence ou a Meta não informou.
+     */
+    public function tokenExpiresAt(string $token): ?Carbon
+    {
+        $expiresAt = $this->call(fn () => Http::acceptJson()->timeout(15)
+            ->get($this->url('debug_token'), [
+                'input_token' => $token,
+                'access_token' => config('services.whatsapp.app_id').'|'.config('services.whatsapp.app_secret'),
+            ]))->json('data.expires_at');
+
+        return is_numeric($expiresAt) && (int) $expiresAt > 0 ? Carbon::createFromTimestamp((int) $expiresAt) : null;
+    }
+
+    /**
+     * A Meta recusou o token: venceu, foi revogado ou o app perdeu o acesso
+     * (OAuthException, código 190, ou HTTP 401). Tentar de novo não adianta.
+     */
+    public static function isAuthError(RequestException $e): bool
+    {
+        return $e->response?->status() === 401
+            || (int) $e->response?->json('error.code') === 190;
     }
 
     /**

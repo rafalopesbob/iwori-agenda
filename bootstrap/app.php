@@ -30,6 +30,9 @@ return Application::configure(basePath: dirname(__DIR__))
             ->dailyAt('09:01')->timezone('America/Sao_Paulo');
         $schedule->command('auth:clear-resets')->dailyAt('09:01')->timezone('America/Sao_Paulo');
 
+        // Acesso ao WhatsApp pelo botão da Meta vencendo em breve: avisa o profissional.
+        $schedule->command('whatsapp:remind-expiry')->dailyAt('09:01')->timezone('America/Sao_Paulo');
+
         // Ambiente de demonstração: a conta demo volta ao estado inicial todo dia.
         if (config('demo.enabled')) {
             $schedule->command('demo:reset')->dailyAt(config('demo.reset_at'))->timezone('America/Sao_Paulo');

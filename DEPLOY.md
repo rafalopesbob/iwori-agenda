@@ -255,16 +255,18 @@ O botão usa o *Embedded Signup* (versão 5) da Meta, com o app do Iwori como *T
 2. **Adicionar produto → Login do Facebook para Empresas → Configurações**:
    - ligue *Login no OAuth do cliente*, *Login no OAuth da Web*, *Forçar HTTPS* e *Login com o SDK do JavaScript*;
    - em **Domínios permitidos para o SDK do JavaScript**, adicione `https://<sua-url>.onrender.com`.
-3. **Login do Facebook para Empresas → Configurações → Criar configuração**: use o modelo *WhatsApp Embedded Signup Configuration With 60 Expiration Token* (ou a variação de login *WhatsApp Embedded Signup*). Se a tela oferecer a validade do token, escolha **Nunca**: com validade de 60 dias, o envio para de funcionar quando o token vence e o profissional precisa conectar de novo. Copie o **ID da configuração** para `META_CONFIG_ID`.
-4. **Configurações do app → Básico**: copie o **ID do app** para `META_APP_ID` e a **Chave secreta do app** para `META_APP_SECRET` (**segredo**). Preencha também o ícone, a categoria e a URL da Política de Privacidade (`https://<sua-url>.onrender.com/privacidade`).
+3. **Login do Facebook para Empresas → Modelos**: use o modelo *Configuração do cadastro incorporado do WhatsApp com token de expiração em 60 dias* (a configuração personalizada só oferece a variação "Geral"). O ID da configuração do app do Iwori (`4481711178759584`) já é o padrão de `META_CONFIG_ID`.
+4. **Configurações do app → Básico**: a **Chave secreta do app** vai para `META_APP_SECRET` (**segredo**). O ID do app do Iwori (`1570581494964067`) já é o padrão de `META_APP_ID`. Preencha também o ícone (1024×1024, exigido na análise do app), a categoria, os domínios e as URLs da Política de Privacidade (`/privacidade`) e dos Termos (`/termos`).
 5. **WhatsApp → Configuração → Webhook**:
    - URL de callback: `https://<sua-url>.onrender.com/webhooks/whatsapp`;
-   - token de verificação: o mesmo valor de `WHATSAPP_WEBHOOK_VERIFY_TOKEN` (invente um texto longo e aleatório; **segredo**);
+   - token de verificação: `agenda-iwori-whatsapp-webhook` (o padrão de `WHATSAPP_WEBHOOK_VERIFY_TOKEN`). Ele só confirma o cadastro do endereço: cada aviso da Meta é conferido pela assinatura feita com a chave secreta do app, então o token não precisa ser segredo;
    - assine os campos **messages** e **account_update**. Os campos de histórico e ecos do app WhatsApp Business (`history`, `smb_app_state_sync`, `smb_message_echoes`) ficam **desligados**: o Iwori não guarda as conversas da coexistência.
 
    O app precisa estar no ar com as variáveis abaixo antes de salvar o webhook, porque a Meta confere a URL na hora.
 
-**No Render** (serviço de produção, não na demo), em **Environment**: `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID` e `WHATSAPP_WEBHOOK_VERIFY_TOKEN`. Sem os três primeiros, a tela WhatsApp mostra só a conexão manual. Na demo tudo isso fica desligado.
+**No Render** (serviço de produção, não na demo), em **Environment**: só `META_APP_SECRET`. Sem ela, a tela WhatsApp mostra só a conexão manual. `META_APP_ID`, `META_CONFIG_ID` e `WHATSAPP_WEBHOOK_VERIFY_TOKEN` só precisam ser definidas para usar outro app na Meta. Na demo tudo isso fica desligado.
+
+**Vencimento do acesso:** com o modelo de 60 dias, o acesso que o profissional dá ao Iwori vence. Ao conectar, o Iwori guarda a data (consulta `debug_token` na Meta) e mostra na tela WhatsApp; o comando diário `whatsapp:remind-expiry` manda um e-mail 7 dias antes, e reconectar leva um clique no mesmo botão. Se a Meta recusar o token num envio (código 190), o Iwori desfaz a conexão, avisa o profissional por e-mail, registra a cobrança como "Falhou" na ficha do cliente e as próximas vão por e-mail.
 
 **Até a Meta aprovar**, o botão funciona só para quem tem papel no app (administradores, desenvolvedores e testadores, em **Funções do app**), com limite de 10 contas novas a cada 7 dias. Para liberar a todos:
 

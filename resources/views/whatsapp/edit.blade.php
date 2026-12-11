@@ -29,6 +29,18 @@
         </div>
     @endunless
 
+    @if (! $connected && $user->whatsapp_access_lost_at)
+        <div role="alert" class="rounded-xl bg-warn-tint px-4 py-3 text-sm text-warn-ink">
+            @if ($user->whatsapp_access_lost_reason === 'removed')
+                O Agenda Iwori foi desconectado do seu WhatsApp na Meta em {{ $user->whatsapp_access_lost_at->timezone('America/Sao_Paulo')->format('d/m/Y') }}.
+            @else
+                A Meta encerrou o acesso do Agenda Iwori ao seu WhatsApp em {{ $user->whatsapp_access_lost_at->timezone('America/Sao_Paulo')->format('d/m/Y') }}:
+                o acesso vence de tempos em tempos ou foi revogado na Meta.
+            @endif
+            Até você conectar de novo, as cobranças vão por e-mail.
+        </div>
+    @endif
+
     {{-- Situação --}}
     <div class="bg-white rounded-2xl border border-line p-6 sm:p-8">
         <div class="flex items-start gap-3">
@@ -87,6 +99,16 @@
                         @endswitch
                     </div>
 
+                    @if ($viaMeta && $user->whatsapp_token_expires_at)
+                        @php($expiringSoon = $user->whatsapp_token_expires_at->lte(now()->addDays(App\Console\Commands\RemindWhatsappExpiry::DAYS_BEFORE)))
+                        <p class="mt-4 rounded-xl px-4 py-3 text-sm {{ $expiringSoon ? 'bg-warn-tint text-warn-ink' : 'bg-canvas text-muted' }}">
+                            A Meta dá este acesso com prazo: ele vence em
+                            <strong class="font-semibold">{{ $user->whatsapp_token_expires_at->timezone('America/Sao_Paulo')->format('d/m/Y') }}</strong>.
+                            Antes disso, clique em “Conectar de novo com a Meta” abaixo (o número continua o mesmo).
+                            Você recebe um lembrete por e-mail {{ App\Console\Commands\RemindWhatsappExpiry::DAYS_BEFORE }} dias antes.
+                        </p>
+                    @endif
+
                     @if ($viaMeta)
                         <p class="mt-4 text-[13px] text-muted">
                             A Meta cobra cada cobrança enviada direto de você: cadastre uma forma de pagamento no
@@ -115,7 +137,7 @@
     {{-- Conectar com a Meta (Embedded Signup) --}}
     @if ($embeddedSignup)
         <div class="bg-white rounded-2xl border border-line p-6 sm:p-8">
-            <h2 class="text-lg font-semibold tracking-tight text-ink">{{ $connected ? 'Conectar outro número' : 'Conectar com a Meta' }}</h2>
+            <h2 class="text-lg font-semibold tracking-tight text-ink">{{ $connected ? 'Conectar de novo ou trocar o número' : 'Conectar com a Meta' }}</h2>
             <p class="text-sm text-muted mt-1">
                 Uma janela da Meta abre: entre com o seu Facebook, escolha a empresa e o número. O Agenda Iwori faz o
                 resto sozinho e já envia o modelo de cobrança para aprovação.
@@ -134,9 +156,9 @@
 
             <div class="mt-5 flex flex-wrap items-center gap-3">
                 <button type="button" id="meta-connect" @disabled(! $enabled)
-                        data-label="{{ $connected ? 'Conectar outro número com a Meta' : 'Conectar com a Meta' }}"
+                        data-label="{{ $connected ? 'Conectar de novo com a Meta' : 'Conectar com a Meta' }}"
                         class="inline-flex items-center justify-center min-h-11 px-5 rounded-xl bg-brand hover:bg-brand-dark text-white text-sm font-semibold transition-colors disabled:opacity-60">
-                    {{ $connected ? 'Conectar outro número com a Meta' : 'Conectar com a Meta' }}
+                    {{ $connected ? 'Conectar de novo com a Meta' : 'Conectar com a Meta' }}
                 </button>
             </div>
             <p id="meta-connect-error" role="alert" hidden class="mt-3 rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger-ink"></p>

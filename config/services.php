@@ -55,14 +55,19 @@ return [
         'api_version' => env('WHATSAPP_API_VERSION', 'v25.0'),
 
         // Botão "Conectar com a Meta" (Embedded Signup), com o app do Iwori
-        // como Tech Provider. Sem os três, a tela só oferece a conexão manual.
-        'app_id' => env('META_APP_ID'),
+        // como Tech Provider. O ID do app e o da configuração do login são
+        // públicos (vão na página para o SDK da Meta), então o padrão já é o
+        // do app do Iwori. Só a chave secreta fica no servidor: sem ela, a
+        // tela oferece apenas a conexão manual.
+        'app_id' => env('META_APP_ID', '1570581494964067'),
         'app_secret' => env('META_APP_SECRET'),
-        'config_id' => env('META_CONFIG_ID'),
+        'config_id' => env('META_CONFIG_ID', '4481711178759584'),
 
         // Avisos da Meta (webhook) em /webhooks/whatsapp: a Meta repete este
-        // token ao cadastrar o endereço, e assina cada aviso com o app_secret.
-        'webhook_verify_token' => env('WHATSAPP_WEBHOOK_VERIFY_TOKEN'),
+        // token só ao cadastrar o endereço. Não protege os avisos em si, que
+        // valem apenas com a assinatura feita com a chave secreta do app
+        // (WhatsAppService::hasValidSignature); por isso pode ter um padrão.
+        'webhook_verify_token' => env('WHATSAPP_WEBHOOK_VERIFY_TOKEN', 'agenda-iwori-whatsapp-webhook'),
     ],
 
 ];

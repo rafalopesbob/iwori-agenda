@@ -61,6 +61,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'whatsapp_pin' => 'encrypted',
             'whatsapp_connection' => WhatsappConnection::class,
             'whatsapp_connected_at' => 'datetime',
+            'whatsapp_token_expires_at' => 'datetime',
+            'whatsapp_expiry_notified_at' => 'datetime',
+            'whatsapp_access_lost_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
         ];
     }
@@ -135,7 +138,34 @@ class User extends Authenticatable implements MustVerifyEmail
             'whatsapp_connection' => null,
             'whatsapp_pin' => null,
             'whatsapp_connected_at' => null,
+            'whatsapp_token_expires_at' => null,
+            'whatsapp_expiry_notified_at' => null,
+            'whatsapp_access_lost_at' => null,
+            'whatsapp_access_lost_reason' => null,
         ])->save();
+    }
+
+    /**
+     * O Iwori perdeu o acesso ao WhatsApp sem o profissional desconectar: o
+     * token venceu ou foi recusado (expired) ou o Iwori foi desconectado na
+     * Meta (removed). Desfaz a conexão, e a tela WhatsApp explica o motivo.
+     *
+     * @return bool Se a conexão foi desfeita agora (false se já não havia).
+     */
+    public function loseWhatsappAccess(string $reason): bool
+    {
+        if (! $this->hasWhatsapp()) {
+            return false;
+        }
+
+        $this->disconnectWhatsapp();
+
+        $this->forceFill([
+            'whatsapp_access_lost_at' => now(),
+            'whatsapp_access_lost_reason' => $reason,
+        ])->save();
+
+        return true;
     }
 
     /**

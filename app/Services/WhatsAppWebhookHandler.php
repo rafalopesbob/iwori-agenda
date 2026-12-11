@@ -187,7 +187,7 @@ class WhatsAppWebhookHandler
         // app do próprio profissional, e não depende do Iwori.
         User::where('whatsapp_business_account_id', $wabaId)->get()
             ->filter(fn (User $user) => $user->whatsappConnection()?->viaMeta())
-            ->each(fn (User $user) => $user->disconnectWhatsapp());
+            ->each(fn (User $user) => $user->loseWhatsappAccess('removed'));
     }
 
     protected function time(mixed $timestamp): ?Carbon

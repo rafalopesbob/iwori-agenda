@@ -5,11 +5,14 @@ namespace App\Jobs;
 use App\Models\Client;
 use App\Models\User;
 use App\Models\WhatsappMessage;
+use App\Notifications\WhatsappAccessLost;
 use App\Services\WhatsAppService;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Str;
 
 /**
  * Criptografado na fila (ShouldBeEncrypted): o celular e o nome do cliente e
@@ -63,13 +66,48 @@ class SendWhatsappMessage implements ShouldBeEncrypted, ShouldQueue
      */
     public function handle(WhatsAppService $whatsapp): void
     {
-        $messageId = $whatsapp->sendTemplate($this->user, $this->to, $this->template, $this->params);
+        // Desconectado entre a cobrança e o envio (inclusive porque a Meta
+        // recusou o acesso num envio anterior): a falha fica na ficha do
+        // cliente, para o profissional ver e reenviar.
+        if (! $whatsapp->isConfiguredFor($this->user)) {
+            if ($whatsapp->isEnabled()) {
+                $this->record(null, 'failed', 'O WhatsApp não estava conectado na hora do envio.');
+            }
 
-        if ($messageId === null) {
             return;
         }
 
-        WhatsappMessage::firstOrCreate(['wa_message_id' => $messageId], [
+        try {
+            $messageId = $whatsapp->sendTemplate($this->user, $this->to, $this->template, $this->params);
+        } catch (RequestException $e) {
+            if (! WhatsAppService::isAuthError($e)) {
+                throw $e;
+            }
+
+            // Token vencido ou revogado: tentar de novo não adianta. Desfaz a
+            // conexão (as próximas cobranças vão por e-mail) e avisa uma vez.
+            if ($this->user->loseWhatsappAccess('expired')) {
+                $this->user->notify(new WhatsappAccessLost);
+            }
+
+            $this->record(null, 'failed', 'A Meta recusou o acesso ao WhatsApp (venceu ou foi revogado).');
+
+            return;
+        }
+
+        if ($messageId !== null) {
+            $this->record($messageId, 'accepted');
+        }
+    }
+
+    /**
+     * Guarda o envio com o ID que a Meta devolveu: é por ele que os avisos
+     * do webhook (entregue, lida, falhou) chegam à mensagem certa. Sem ID
+     * (falha antes da Meta), um ID próprio do Iwori.
+     */
+    protected function record(?string $messageId, string $status, ?string $error = null): void
+    {
+        WhatsappMessage::firstOrCreate(['wa_message_id' => $messageId ?? 'iwori-falha-'.Str::uuid()], [
             'user_id' => $this->user->id,
             // O cliente pode ter sido excluído enquanto o job esperava na fila.
             'client_id' => $this->clientId !== null && Client::withTrashed()->whereKey($this->clientId)->exists() ? $this->clientId : null,
@@ -77,7 +115,8 @@ class SendWhatsappMessage implements ShouldBeEncrypted, ShouldQueue
             'contact_phone' => $this->to,
             'type' => 'template',
             'template' => $this->template,
-            'status' => 'accepted',
+            'status' => $status,
+            'error' => $error,
             'status_at' => now(),
         ]);
     }

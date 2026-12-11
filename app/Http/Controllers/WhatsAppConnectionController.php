@@ -94,6 +94,10 @@ class WhatsAppConnectionController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
+        // Melhor esforço: sem a data, o aviso antes de vencer não sai, mas a
+        // recusa do token no envio ainda desfaz a conexão e avisa o profissional.
+        $expiresAt = rescue(fn () => $this->whatsapp->tokenExpiresAt($token), report: false);
+
         $user->forceFill([
             'whatsapp_phone_number_id' => $validated['phone_number_id'],
             'whatsapp_business_account_id' => $validated['waba_id'],
@@ -104,6 +108,10 @@ class WhatsAppConnectionController extends Controller
             'whatsapp_connection' => $coexistence ? WhatsappConnection::Coexistence : WhatsappConnection::Meta,
             'whatsapp_pin' => $pin,
             'whatsapp_connected_at' => now(),
+            'whatsapp_token_expires_at' => $expiresAt,
+            'whatsapp_expiry_notified_at' => null,
+            'whatsapp_access_lost_at' => null,
+            'whatsapp_access_lost_reason' => null,
         ])->save();
 
         // O modelo já sai para aprovação. Se a Meta recusar (ou ele já existir),
@@ -163,6 +171,11 @@ class WhatsAppConnectionController extends Controller
             'whatsapp_connection' => WhatsappConnection::Manual,
             'whatsapp_pin' => null,
             'whatsapp_connected_at' => now(),
+            // O token permanente do usuário do sistema não vence.
+            'whatsapp_token_expires_at' => null,
+            'whatsapp_expiry_notified_at' => null,
+            'whatsapp_access_lost_at' => null,
+            'whatsapp_access_lost_reason' => null,
         ])->save();
 
         return redirect()->route('whatsapp.edit')
